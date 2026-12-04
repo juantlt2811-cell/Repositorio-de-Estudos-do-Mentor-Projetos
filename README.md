@@ -30,10 +30,22 @@ Os testes de arquitetura (`tests/test_arquitetura.py`) fazem a regra valer: `dom
 - Tudo que vai para o provedor de IA passa por `ProvedorProtegido`, que limpa dados pessoais e **bloqueia o envio** se ainda restar algum (falha fechada).
 - A demonstração usa apenas PDFs e perfis fictícios.
 
-## Como rodar os testes
+## Ambiente de desenvolvimento
+
+O projeto usa um ambiente virtual (`.venv`) para isolar as dependências. Ele não é versionado.
 
 ```bash
-python -m pip install pytest
+python -m venv .venv
+source .venv/bin/activate         # Linux e macOS
+.venv\Scripts\Activate.ps1        # Windows (PowerShell)
+python -m pip install -r requirements-dev.txt
+```
+
+## Como rodar os testes
+
+Com o ambiente ativado:
+
+```bash
 python -m pytest
 ```
 
