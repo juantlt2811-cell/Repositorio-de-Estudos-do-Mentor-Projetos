@@ -1,0 +1,16 @@
+# Segredos: nunca versionar
+.env
+.env.*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Dados locais (logs e uploads de teste)
+*.sqlite3
+*.db
+data/

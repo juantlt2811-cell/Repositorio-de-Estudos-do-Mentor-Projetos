@@ -1,0 +1,9 @@
+[project]
+name = "mentor-projetos"
+version = "0.1.0"
+description = "Agente que gera desafios e avalia projetos de estudantes universitários."
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
