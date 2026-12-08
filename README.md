@@ -52,3 +52,11 @@ python -m pytest
 ## Convenção de commits
 
 Usamos [Conventional Commits](https://www.conventionalcommits.org/pt-br/): `feat`, `fix`, `docs`, `test`, `chore`, `refactor`, com escopo opcional (por exemplo, `feat(domain): ...`).
+
+## Transparência sobre o uso de IA
+
+Este projeto é desenvolvido com apoio do Claude (Anthropic), e isso está registrado no histórico: os commits iniciais levam a marca `Co-Authored-By: Claude`.
+
+- **Base gerada pelo Claude:** a arquitetura em camadas, as entidades do domínio, as portas, o sanitizador, o provedor protegido e os testes iniciais.
+- **O que eu faço:** estudar cada camada, escrever as próximas partes do código e abrir os pull requests, com o Claude revisando.
+- **Por que declarar:** o objetivo do projeto é ensinar estudantes a aprender com IA sem copiar, então ele precisa ser transparente sobre o próprio uso de IA.
