@@ -37,7 +37,7 @@ def encontrar_violacoes(raiz: Path, regras: dict[str, list[str]]) -> list[str]:
             continue
         for arquivo in sorted(pasta.rglob("*.py")):
             for modulo, nivel in _importacoes(arquivo):
-                local = f"{arquivo.relative_to(raiz)}"
+                local = arquivo.relative_to(raiz).as_posix()
                 if nivel > 0:
                     violacoes.append(f"{local}: import relativo não permitido")
                     continue
