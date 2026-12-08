@@ -36,6 +36,10 @@ class Achado:
     fim: int
 
 
+
+class ErroDoProvedor(Exception):
+    """Falha ao falar com o provedor de IA. A mensagem nunca carrega o texto enviado."""
+    
 @runtime_checkable
 class ProvedorDeIA(Protocol):
     def gerar(self, requisicao: RequisicaoIA) -> RespostaIA: ...
