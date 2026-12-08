@@ -47,8 +47,29 @@ def encontrar_violacoes(raiz: Path, regras: dict[str, list[str]]) -> list[str]:
     return violacoes
 
 
+def arquivos_que_importam(raiz: Path, biblioteca: str) -> list[str]:
+    achados = []
+    for arquivo in sorted(raiz.rglob("*.py")):
+        for modulo, _ in _importacoes(arquivo):
+            if modulo == biblioteca or modulo.startswith(biblioteca + "."):
+                achados.append(arquivo.relative_to(raiz).as_posix())
+                break
+    return achados
+
+
 def test_projeto_respeita_a_regra_de_dependencia():
     assert encontrar_violacoes(RAIZ_DO_PACOTE, REGRAS) == []
+
+
+def test_so_o_adaptador_do_gemini_importa_o_sdk_do_google():
+    assert arquivos_que_importam(RAIZ_DO_PACOTE, "google") == ["infrastructure/provedor_gemini.py"]
+
+
+def test_detecta_quem_importa_uma_biblioteca(tmp_path):
+    (tmp_path / "a.py").write_text("from google import genai\n", encoding="utf-8")
+    (tmp_path / "b.py").write_text("def f():\n    import google.genai\n", encoding="utf-8")
+    (tmp_path / "c.py").write_text("import googlemaps\n", encoding="utf-8")
+    assert arquivos_que_importam(tmp_path, "google") == ["a.py", "b.py"]
 
 
 def test_detecta_importacao_proibida(tmp_path):
