@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
+from datetime import datetime
 
 
 @dataclass(frozen=True)
@@ -45,3 +46,42 @@ class Sanitizador(Protocol):
     def sanitizar(self, texto: str) -> str: ...
 
     def detectar(self, texto: str) -> list[Achado]: ...
+
+
+
+@dataclass(frozen=True)
+class EventoDeLog:
+    """Metadados de uma chamada ao modelo. Nunca contém o texto do aluno."""
+
+    evento_id: str
+    run_id: str
+    etapa: str
+    aluno_ref: str
+    modelo: str
+    prompt_versao: str
+    criado_em: datetime
+    tokens_entrada: int = 0
+    tokens_saida: int = 0
+    latencia_ms: int = 0
+    flags: tuple[str, ...] = ()
+
+@dataclass(frozen=True)
+class ConteudoDeLog:
+    """Texto enviado e recebido. Fica guardado por pouco tempo (expira_em)."""
+
+    evento_id: str
+    prompt: str
+    resposta: str
+    expira_em: datetime
+
+@runtime_checkable
+class RepositorioDeLogs(Protocol):
+    def registrar(self, evento: EventoDeLog, conteudo: ConteudoDeLog | None = None) -> None: ...
+
+    def listar_por_aluno(self, aluno_ref: str) -> list[EventoDeLog]: ...
+
+    def buscar_conteudo(self, evento_id: str) -> ConteudoDeLog | None: ...
+
+    def apagar_aluno(self, aluno_ref: str) -> int: ...
+
+    def apagar_conteudo_expirado(self, agora: datetime) -> int: ...
