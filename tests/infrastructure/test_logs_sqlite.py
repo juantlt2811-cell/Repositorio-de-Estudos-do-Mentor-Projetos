@@ -1,3 +1,4 @@
+import threading
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -157,3 +158,37 @@ def test_apagar_de_verdade_nao_deixa_rastro_no_arquivo(tmp_path):
     repo.apagar_aluno("aluno_0001")
 
     assert marcador not in caminho.read_bytes()
+
+
+def test_pode_ser_usado_por_outra_thread_como_no_streamlit(repo):
+    # O Streamlit roda cada interação em uma thread; o SQLite puro recusaria.
+    repo.registrar(evento("ev-1"))
+    erros = []
+
+    def usar():
+        try:
+            repo.registrar(evento("ev-2"))
+            repo.listar_por_aluno("aluno_0001")
+        except Exception as erro:  # noqa: BLE001 - queremos ver qualquer falha
+            erros.append(erro)
+
+    thread = threading.Thread(target=usar)
+    thread.start()
+    thread.join()
+
+    assert erros == []
+    assert [e.evento_id for e in repo.listar_por_aluno("aluno_0001")] == ["ev-1", "ev-2"]
+
+
+def test_gravacoes_simultaneas_de_varias_threads_nao_se_perdem(repo):
+    def gravar(inicio):
+        for n in range(20):
+            repo.registrar(evento(f"ev-{inicio}-{n}"))
+
+    threads = [threading.Thread(target=gravar, args=(t,)) for t in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert len(repo.listar_por_aluno("aluno_0001")) == 80
