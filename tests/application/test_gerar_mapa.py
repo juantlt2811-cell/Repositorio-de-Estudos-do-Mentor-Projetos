@@ -1,54 +1,24 @@
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
 import pytest
 
 from mentor.application.gerar_mapa import GerarMapaDeTopicos
-from mentor.application.portas import ErroDoProvedor, RespostaIA
+from mentor.application.portas import ErroDoProvedor
 from mentor.application.provedor_protegido import DadoPessoalDetectado, ProvedorProtegido
 from mentor.application.resposta_json import ErroDeFormatoDaResposta
 from mentor.domain.entidades import MapaDeTopicos
 from mentor.infrastructure.logs_sqlite import RepositorioDeLogsSqlite
 from mentor.infrastructure.provedor_falso import ProvedorFalso
 from mentor.infrastructure.sanitizador_regex import SanitizadorRegex
+from tests.application.apoio import (
+    LogsEmMemoria,
+    ProvedorQueFalha,
+    T0,
+    contador_de_ids,
+    relogio_que_avanca,
+)
 
-T0 = datetime(2026, 12, 8, 15, 0, tzinfo=timezone.utc)
 JSON_VALIDO = '{"topicos": ["Estrutura de uma página HTML", "Seletores CSS"]}'
-
-
-class LogsEmMemoria:
-    def __init__(self):
-        self.eventos = []
-        self.conteudos = []
-
-    def registrar(self, evento, conteudo=None):
-        self.eventos.append(evento)
-        if conteudo is not None:
-            self.conteudos.append(conteudo)
-
-
-class ProvedorQueFalha:
-    def __init__(self, erro):
-        self._erro = erro
-
-    def gerar(self, requisicao):
-        raise self._erro
-
-
-def relogio_que_avanca(segundos_por_leitura=1.5):
-    """Cada leitura do relógio avança no tempo: T0, T0+1,5s, T0+3s..."""
-    leituras = []
-
-    def relogio():
-        momento = T0 + timedelta(seconds=segundos_por_leitura * len(leituras))
-        leituras.append(momento)
-        return momento
-
-    return relogio
-
-
-def contador_de_ids():
-    numeros = iter(range(1, 100))
-    return lambda: f"id-{next(numeros)}"
 
 
 def montar(provedor=None, logs=None):
