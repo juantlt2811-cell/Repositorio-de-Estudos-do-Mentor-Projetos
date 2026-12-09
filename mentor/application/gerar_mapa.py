@@ -22,6 +22,7 @@ from mentor.domain.entidades import ErroDeDominio, MapaDeTopicos
 
 ETAPA = "ingestao"
 PROMPT_VERSAO = "mapa-v1"
+TAMANHO_MAXIMO_DO_MATERIAL = 60_000
 
 PROMPT_SISTEMA = (
     "Você organiza o conteúdo de uma disciplina universitária.\n"
@@ -58,6 +59,8 @@ class GerarMapaDeTopicos:
             raise ValueError("A matéria não pode ficar em branco.")
         if not material or not material.strip():
             raise ValueError("O material não pode ficar em branco.")
+        if len(material) > TAMANHO_MAXIMO_DO_MATERIAL:
+            raise ValueError(f"O material passa de {TAMANHO_MAXIMO_DO_MATERIAL} caracteres.")
 
         materia_limpa = " ".join(materia.split())
         requisicao = RequisicaoIA(

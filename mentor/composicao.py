@@ -16,9 +16,11 @@ from dataclasses import dataclass, field
 from mentor.application.avaliar_readme import AvaliarReadme
 from mentor.application.gerar_desafio import GerarDesafio
 from mentor.application.gerar_mapa import GerarMapaDeTopicos
+from mentor.application.montar_material import MontarMaterial
 from mentor.application.orquestrador import Mentor
 from mentor.application.portas import ProvedorDeIA
 from mentor.application.provedor_protegido import ProvedorProtegido
+from mentor.infrastructure.leitor_de_documentos import LeitorDeDocumentos
 from mentor.infrastructure.logs_sqlite import RepositorioDeLogsSqlite
 from mentor.infrastructure.provedor_demonstracao import ProvedorDeDemonstracao
 from mentor.infrastructure.provedor_gemini import ProvedorGemini, criar_cliente_gemini
@@ -91,6 +93,7 @@ def montar_mentor(configuracao: Configuracao, provedor_base: ProvedorDeIA | None
     logs = RepositorioDeLogsSqlite(_preparar_caminho(configuracao.caminho_dos_logs), sanitizador)
     provedor = ProvedorProtegido(provedor_base or _provedor_da_configuracao(configuracao), sanitizador)
     return Mentor(
+        MontarMaterial(LeitorDeDocumentos()),
         GerarMapaDeTopicos(provedor, logs),
         GerarDesafio(provedor, logs),
         AvaliarReadme(provedor, logs),

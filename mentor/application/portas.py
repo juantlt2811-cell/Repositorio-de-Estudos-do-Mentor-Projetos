@@ -5,9 +5,9 @@ Os casos de uso dependem destas interfaces, nunca das implementações.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Protocol, runtime_checkable
+from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Protocol, runtime_checkable
 
 
 @dataclass(frozen=True)
@@ -36,10 +36,29 @@ class Achado:
     fim: int
 
 
-
 class ErroDoProvedor(Exception):
     """Falha ao falar com o provedor de IA. A mensagem nunca carrega o texto enviado."""
-    
+
+
+class ErroDeLeituraDoDocumento(Exception):
+    """Não foi possível ler um documento. A mensagem é fixa e nunca traz o conteúdo dele."""
+
+
+@dataclass(frozen=True)
+class Documento:
+    """Um arquivo enviado pelo usuário. O conteúdo fica fora do repr para não ir parar em logs."""
+
+    nome: str
+    conteudo: bytes = field(repr=False)
+
+
+@runtime_checkable
+class LeitorDeDocumento(Protocol):
+    def ler(self, nome: str, conteudo: bytes) -> str:
+        """Devolve o texto do documento ou levanta ErroDeLeituraDoDocumento."""
+        ...
+
+
 @runtime_checkable
 class ProvedorDeIA(Protocol):
     def gerar(self, requisicao: RequisicaoIA) -> RespostaIA: ...
@@ -50,7 +69,6 @@ class Sanitizador(Protocol):
     def sanitizar(self, texto: str) -> str: ...
 
     def detectar(self, texto: str) -> list[Achado]: ...
-
 
 
 @dataclass(frozen=True)
@@ -69,6 +87,7 @@ class EventoDeLog:
     latencia_ms: int = 0
     flags: tuple[str, ...] = ()
 
+
 @dataclass(frozen=True)
 class ConteudoDeLog:
     """Texto enviado e recebido. Fica guardado por pouco tempo (expira_em)."""
@@ -77,6 +96,7 @@ class ConteudoDeLog:
     prompt: str
     resposta: str
     expira_em: datetime
+
 
 @runtime_checkable
 class RepositorioDeLogs(Protocol):

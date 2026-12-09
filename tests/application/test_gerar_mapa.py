@@ -2,7 +2,7 @@ from datetime import timedelta
 
 import pytest
 
-from mentor.application.gerar_mapa import GerarMapaDeTopicos
+from mentor.application.gerar_mapa import TAMANHO_MAXIMO_DO_MATERIAL, GerarMapaDeTopicos
 from mentor.application.portas import ErroDoProvedor
 from mentor.application.provedor_protegido import DadoPessoalDetectado, ProvedorProtegido
 from mentor.application.resposta_json import ErroDeFormatoDaResposta
@@ -176,3 +176,21 @@ def test_integracao_sanitizador_defeituoso_bloqueia_o_envio_e_registra_o_bloquei
     (evento,) = logs.listar_por_aluno("sistema")
     assert evento.flags == ("DADO_PESSOAL_BLOQUEADO",)
     assert logs.buscar_conteudo(evento.evento_id) is None
+
+
+def test_material_maior_que_o_limite_e_recusado_sem_chamar_o_modelo():
+    caso, provedor, logs = montar()
+
+    with pytest.raises(ValueError) as erro:
+        caso.executar("Fundamentos Web", "x" * (TAMANHO_MAXIMO_DO_MATERIAL + 1))
+
+    assert str(TAMANHO_MAXIMO_DO_MATERIAL) in str(erro.value)
+    assert provedor.requisicoes == [] and logs.eventos == []
+
+
+def test_material_exatamente_no_limite_e_aceito():
+    caso, provedor, _ = montar()
+
+    caso.executar("Fundamentos Web", "x" * TAMANHO_MAXIMO_DO_MATERIAL)
+
+    assert len(provedor.requisicoes) == 1

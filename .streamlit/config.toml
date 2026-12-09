@@ -1,0 +1,7 @@
+[browser]
+# Não envia estatísticas de uso ao Streamlit (o projeto trata dados de estudantes).
+gatherUsageStats = false
+
+[server]
+# Em MB. Combina com o limite de 5 MB por arquivo do leitor de documentos.
+maxUploadSize = 5

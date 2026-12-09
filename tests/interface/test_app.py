@@ -7,6 +7,7 @@ from mentor.application.portas import ErroDoProvedor
 from mentor.application.provedor_protegido import DadoPessoalDetectado
 from mentor.composicao import montar_mentor as montar_mentor_real
 from tests.application.apoio import ProvedorQueFalha
+from tests.infrastructure.apoio_pdf import pdf_com_paginas, pdf_com_senha
 
 APP = str(Path(__file__).resolve().parent.parent.parent / "mentor" / "interface" / "app.py")
 MATERIAL = "- HTML básico\n- CSS básico\n- Git e GitHub"
@@ -126,7 +127,7 @@ def test_material_em_branco_mostra_erro_amigavel_em_vez_de_quebrar():
 
     mapa_pronto(app, material="   ")
 
-    assert erros(app) == ["O material não pode ficar em branco."]
+    assert erros(app) == ["O material não pode ficar em branco. Cole o texto ou envie um documento."]
     assert not app.exception
 
 
@@ -234,3 +235,65 @@ def test_resposta_fora_do_formato_vira_mensagem_fixa(monkeypatch):
 
     assert app.error[0].value == "A IA devolveu uma resposta fora do formato esperado. Tente de novo."
     assert "segredo-do-modelo" not in app.error[0].value
+
+
+# --- Documentos da disciplina -----------------------------------------------
+
+
+def enviar(app, *arquivos):
+    app.file_uploader(key="documentos").set_value(list(arquivos))
+    clicar(app, "gerar_mapa")
+
+
+def test_o_mapa_pode_sair_de_um_documento_de_texto_enviado():
+    app = abrir()
+
+    enviar(app, ("plano.txt", "- HTML básico\n- Git e GitHub".encode("utf-8"), "text/plain"))
+
+    assert "- HTML básico" in textos(app) and "- Git e GitHub" in textos(app)
+    assert erros(app) == [] and not app.exception
+
+
+def test_o_mapa_pode_sair_de_um_pdf_enviado():
+    pdf = pdf_com_paginas(["Banco de Dados\nModelagem relacional"])
+    app = abrir()
+
+    enviar(app, ("plano.pdf", pdf, "application/pdf"))
+
+    assert "- Banco de Dados" in textos(app) and "- Modelagem relacional" in textos(app)
+
+
+def test_texto_e_documento_juntos_valem_os_dois():
+    app = abrir()
+    app.text_area(key="material").set_value("- Tópico digitado")
+
+    enviar(app, ("plano.txt", "- Tópico do arquivo".encode("utf-8"), "text/plain"))
+
+    assert "- Tópico digitado" in textos(app) and "- Tópico do arquivo" in textos(app)
+
+
+def test_documento_ilegivel_mostra_o_nome_e_o_motivo_sem_quebrar():
+    app = abrir()
+
+    enviar(app, ("trancado.pdf", pdf_com_senha(), "application/pdf"))
+
+    assert erros(app) == ["trancado.pdf: O PDF tem senha. Envie uma versão sem senha."]
+    assert not app.exception and "secreto" not in textos(app)
+
+
+def test_a_tela_aceita_so_pdf_txt_e_md_e_varios_arquivos():
+    app = abrir()
+
+    campo = app.file_uploader(key="documentos")
+
+    assert sorted(campo.allowed_type) == [".md", ".pdf", ".txt"]
+    assert campo.accept_multiple_files is True
+
+
+def test_o_proprio_campo_de_upload_barra_outros_formatos():
+    app = abrir()
+
+    app.file_uploader(key="documentos").set_value([("slides.docx", b"x", "application/octet-stream")])
+    app.run()
+
+    assert "Invalid file extension" in app.exception[0].message

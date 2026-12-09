@@ -13,7 +13,8 @@ import streamlit as st
 
 from mentor.application.gerar_desafio import MAXIMO_DE_INTEGRANTES
 from mentor.application.orquestrador import ErroDeFluxo
-from mentor.application.portas import ErroDoProvedor
+from mentor.application.montar_material import MAXIMO_DE_DOCUMENTOS
+from mentor.application.portas import Documento, ErroDeLeituraDoDocumento, ErroDoProvedor
 from mentor.application.provedor_protegido import DadoPessoalDetectado
 from mentor.application.resposta_json import ErroDeFormatoDaResposta
 from mentor.composicao import (
@@ -48,7 +49,7 @@ def executar(acao):
         return None, MENSAGEM_PROVEDOR
     except ErroDeFormatoDaResposta:
         return None, MENSAGEM_FORMATO
-    except (ErroDeFluxo, ValueError) as erro:  # mensagens fixas do nosso código
+    except (ErroDeFluxo, ErroDeLeituraDoDocumento, ValueError) as erro:  # mensagens fixas do nosso código
         return None, str(erro)
 
 
@@ -94,9 +95,21 @@ def _passo_material(sessao) -> None:
     material = st.text_area(
         "Cole o conteúdo ou os tópicos da disciplina", height=160, key="material"
     )
+    arquivos = st.file_uploader(
+        "Ou envie documentos da disciplina (PDF, TXT ou MD)",
+        type=["pdf", "txt", "md"],
+        accept_multiple_files=True,
+        key="documentos",
+        help=f"Até {MAXIMO_DE_DOCUMENTOS} arquivos de 5 MB. PDF escaneado (só imagem) não é lido.",
+    )
+    st.caption(
+        "Dados pessoais são removidos antes do envio à IA, mas confira se os documentos "
+        "não trazem dados de pessoas."
+    )
     if st.button("Gerar mapa de tópicos", key="gerar_mapa"):
+        documentos = [Documento(arquivo.name, arquivo.getvalue()) for arquivo in arquivos]
         with st.spinner("Lendo o material..."):
-            _, erro = executar(lambda: sessao.preparar_materia(material))
+            _, erro = executar(lambda: sessao.preparar_materia(material, documentos))
         if erro:
             st.error(erro)
         else:
