@@ -30,6 +30,18 @@ Os testes de arquitetura (`tests/test_arquitetura.py`) fazem a regra valer: `dom
 - Tudo que vai para o provedor de IA passa por `ProvedorProtegido`, que limpa dados pessoais e **bloqueia o envio** se ainda restar algum (falha fechada).
 - A demonstração usa apenas PDFs e perfis fictícios.
 
+## Como rodar o app
+
+Com o ambiente ativado (veja abaixo), na raiz do projeto:
+
+```bash
+python -m streamlit run mentor/interface/app.py
+```
+
+Por padrão o app roda em **modo offline**: as respostas são simuladas por regras simples, sem internet e sem chave. Serve para demonstrar o fluxo, não é avaliação de verdade.
+
+Para usar o Gemini (plano gratuito, **apenas dados fictícios**), copie `.env.example` para `.env`, preencha `MENTOR_MODO=gemini`, `GEMINI_API_KEY` e `GEMINI_MODEL`, e carregue essas variáveis no terminal antes de rodar. O `.env` nunca vai para o Git.
+
 ## Ambiente de desenvolvimento
 
 O projeto usa um ambiente virtual (`.venv`) para isolar as dependências. Ele não é versionado.
@@ -38,7 +50,7 @@ O projeto usa um ambiente virtual (`.venv`) para isolar as dependências. Ele n�
 python -m venv .venv
 source .venv/bin/activate         # Linux e macOS
 .venv\Scripts\Activate.ps1        # Windows (PowerShell)
-python -m pip install -r requirements-dev.txt
+python -m pip install -r requirements-dev.txt   # inclui as dependências de execução
 ```
 
 ## Como rodar os testes
