@@ -10,7 +10,7 @@ from pathlib import Path
 
 RAIZ_DO_PACOTE = Path(__file__).resolve().parent.parent / "mentor"
 
-EXTERNOS = ["google", "requests", "httpx", "sqlite3", "streamlit"]
+EXTERNOS = ["google", "pypdf", "requests", "httpx", "sqlite3", "streamlit"]
 
 REGRAS = {
     "domain": ["mentor.application", "mentor.infrastructure", "mentor.interface", *EXTERNOS],
@@ -63,6 +63,10 @@ def test_projeto_respeita_a_regra_de_dependencia():
 
 def test_so_o_adaptador_do_gemini_importa_o_sdk_do_google():
     assert arquivos_que_importam(RAIZ_DO_PACOTE, "google") == ["infrastructure/provedor_gemini.py"]
+
+
+def test_so_o_leitor_de_documentos_importa_o_pypdf():
+    assert arquivos_que_importam(RAIZ_DO_PACOTE, "pypdf") == ["infrastructure/leitor_de_documentos.py"]
 
 
 def test_detecta_quem_importa_uma_biblioteca(tmp_path):

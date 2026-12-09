@@ -5,8 +5,9 @@ import pytest
 from mentor.application.avaliar_readme import AvaliarReadme
 from mentor.application.gerar_desafio import GerarDesafio
 from mentor.application.gerar_mapa import GerarMapaDeTopicos
+from mentor.application.montar_material import MontarMaterial
 from mentor.application.orquestrador import ErroDeFluxo, Mentor
-from mentor.application.portas import ErroDoProvedor
+from mentor.application.portas import Documento, ErroDeLeituraDoDocumento, ErroDoProvedor
 from mentor.domain.entidades import Desafio, MapaDeTopicos, PerfilAcademico
 from mentor.domain.niveis import nivel_do_desafio
 from mentor.domain.rubrica import montar_rubrica
@@ -26,6 +27,11 @@ DESAFIO_JSON = json.dumps(
 README = "# Minha página\n\nUma página sobre gatos.\n"
 
 
+class LeitorDeTextoFalso:
+    def ler(self, nome, conteudo):
+        return conteudo.decode("utf-8")
+
+
 def perfil(aluno_ref="aluno_0001"):
     return PerfilAcademico(aluno_ref=aluno_ref, curso="ADS", semestre=2, materia="Fundamentos Web")
 
@@ -41,13 +47,14 @@ def avaliacao_json(situacoes=None):
     return json.dumps({"criterios": itens}, ensure_ascii=False)
 
 
-def montar_mentor(provedor=None, logs=None, id_da_sessao=lambda: "sessao-1"):
+def montar_mentor(provedor=None, logs=None, id_da_sessao=lambda: "sessao-1", leitor=None):
     provedor = provedor or ProvedorFalso(
         respostas_por_etapa={"ingestao": MAPA_JSON, "gerador": DESAFIO_JSON, "avaliador": avaliacao_json()}
     )
     logs = logs if logs is not None else LogsEmMemoria()
     relogio, ids = relogio_que_avanca(), contador_de_ids()
     mentor = Mentor(
+        MontarMaterial(leitor or LeitorDeTextoFalso()),
         GerarMapaDeTopicos(provedor, logs, relogio=relogio, gerar_id=ids),
         GerarDesafio(provedor, logs, relogio=relogio, gerar_id=ids),
         AvaliarReadme(provedor, logs, relogio=relogio, gerar_id=ids),
@@ -196,3 +203,37 @@ def test_cada_sessao_tem_o_seu_run_id():
 
     assert mentor.iniciar_sessao(perfil()).run_id == "sessao-1"
     assert mentor.iniciar_sessao(perfil()).run_id == "sessao-2"
+
+
+def test_o_material_pode_vir_de_documentos_enviados():
+    mentor, provedor, _ = montar_mentor()
+    sessao = mentor.iniciar_sessao(perfil())
+
+    sessao.preparar_materia(documentos=[Documento("plano.txt", "Aula 1: HTML".encode("utf-8"))])
+
+    assert "Aula 1: HTML" in provedor.requisicoes[0].prompt_usuario
+
+
+def test_texto_digitado_e_documentos_viram_um_material_so():
+    mentor, provedor, _ = montar_mentor()
+    sessao = mentor.iniciar_sessao(perfil())
+
+    sessao.preparar_materia("Foco em CSS", [Documento("plano.txt", "Aula 1: HTML".encode("utf-8"))])
+
+    prompt = provedor.requisicoes[0].prompt_usuario
+    assert prompt.index("Foco em CSS") < prompt.index("Aula 1: HTML")
+
+
+def test_documento_ilegivel_nao_chama_o_modelo_nem_muda_a_sessao():
+    class LeitorQueFalha:
+        def ler(self, nome, conteudo):
+            raise ErroDeLeituraDoDocumento("O PDF tem senha.")
+
+    provedor = ProvedorFalso(respostas_por_etapa={"ingestao": MAPA_JSON})
+    mentor, _, _ = montar_mentor(provedor=provedor, leitor=LeitorQueFalha())
+    sessao = mentor.iniciar_sessao(perfil())
+
+    with pytest.raises(ErroDeLeituraDoDocumento):
+        sessao.preparar_materia(documentos=[Documento("a.pdf", b"x")])
+
+    assert provedor.requisicoes == [] and sessao.mapa is None

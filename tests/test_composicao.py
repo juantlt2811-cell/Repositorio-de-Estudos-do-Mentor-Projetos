@@ -12,10 +12,12 @@ from mentor.composicao import (
     configuracao_do_ambiente,
     montar_mentor,
 )
+from mentor.application.portas import Documento
 from mentor.domain.entidades import PerfilAcademico
 from mentor.infrastructure.logs_sqlite import RepositorioDeLogsSqlite
 from mentor.infrastructure.provedor_demonstracao import ProvedorDeDemonstracao
 from mentor.infrastructure.sanitizador_regex import SanitizadorRegex
+from tests.infrastructure.apoio_pdf import pdf_com_paginas
 
 RAIZ_DO_PROJETO = Path(__file__).resolve().parent.parent
 README_COMPLETO = "# Meu projeto\n\nPara rodar, abra o index.html. Exemplo em captura.png, estrutura de pastas, feito por mim. Uso de IA: só para tirar dúvidas.\n" + "texto " * 50
@@ -213,3 +215,33 @@ def test_os_logs_vao_para_o_arquivo_configurado_e_a_pasta_e_criada(tmp_path):
     assert [e.etapa for e in leitor.listar_por_aluno("aluno_0007")] == ["gerador"]
     assert [e.etapa for e in leitor.listar_por_aluno("sistema")] == ["ingestao"]
     assert b"canario.aluno@exemplo.com" not in caminho.read_bytes()
+
+
+def test_modo_offline_le_um_pdf_de_verdade_de_ponta_a_ponta():
+    pdf = pdf_com_paginas(["Banco de Dados\nModelagem relacional\nConsultas SQL"])
+    sessao = montar_mentor(Configuracao(caminho_dos_logs=":memory:")).iniciar_sessao(perfil())
+
+    mapa = sessao.preparar_materia(documentos=[Documento("plano.pdf", pdf)])
+    desafio = sessao.propor_desafio()
+
+    assert mapa.topicos == ("Banco de Dados", "Modelagem relacional", "Consultas SQL")
+    assert "Banco de Dados" in desafio.titulo
+
+
+def test_dado_pessoal_dentro_de_um_pdf_tambem_e_removido_antes_do_provedor():
+    espiao = ProvedorEspiao()
+    pdf = pdf_com_paginas(["Banco de Dados\nDuvidas: canario.aluno@exemplo.com"])
+    sessao = montar_mentor(Configuracao(caminho_dos_logs=":memory:"), provedor_base=espiao).iniciar_sessao(perfil())
+
+    sessao.preparar_materia(documentos=[Documento("plano_prof_canario.pdf", pdf)])
+
+    enviado = espiao.requisicoes[0].prompt_usuario
+    assert "canario.aluno@exemplo.com" not in enviado and "[EMAIL]" in enviado
+    assert "plano_prof_canario" not in enviado  # o nome do arquivo nunca vai
+
+
+def test_gitignore_protege_os_segredos_do_streamlit_mas_nao_a_config():
+    linhas = (RAIZ_DO_PROJETO / ".gitignore").read_text(encoding="utf-8").splitlines()
+
+    assert ".streamlit/secrets.toml" in linhas
+    assert ".streamlit" not in linhas and ".streamlit/" not in linhas  # a config precisa ser versionada
