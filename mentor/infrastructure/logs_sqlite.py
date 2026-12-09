@@ -7,8 +7,11 @@ Guarda duas coisas separadas:
 
 from __future__ import annotations
 
+import functools
 import json
 import sqlite3
+import threading
+from collections.abc import Callable
 from datetime import datetime, timezone
 
 from mentor.application.portas import ConteudoDeLog, EventoDeLog, Sanitizador
@@ -19,10 +22,23 @@ def _para_texto(momento: datetime) -> str:
     return momento.astimezone(timezone.utc).isoformat(timespec="microseconds")
 
 
+def _com_trava(metodo: Callable) -> Callable:
+    """Uma operação por vez: a conexão é compartilhada entre threads."""
+
+    @functools.wraps(metodo)
+    def protegido(self, *args, **kwargs):
+        with self._trava:
+            return metodo(self, *args, **kwargs)
+
+    return protegido
+
+
 class RepositorioDeLogsSqlite:
     def __init__(self, caminho: str, sanitizador: Sanitizador) -> None:
         self._sanitizador = sanitizador
-        self._conexao = sqlite3.connect(caminho)
+        self._trava = threading.RLock()
+        # O Streamlit executa cada interação em uma thread; a trava acima serializa o acesso.
+        self._conexao = sqlite3.connect(caminho, check_same_thread=False)
         # Sem isto, DELETE só marca o espaço como livre e o texto continua no arquivo.
         self._conexao.execute("PRAGMA secure_delete = ON")
         self._criar_tabelas()
@@ -57,6 +73,7 @@ class RepositorioDeLogsSqlite:
                 """
             )
 
+    @_com_trava
     def registrar(self, evento: EventoDeLog, conteudo: ConteudoDeLog | None = None) -> None:
         if conteudo is not None and conteudo.evento_id != evento.evento_id:
             raise ValueError("O conteúdo pertence a outro evento.")
@@ -92,6 +109,7 @@ class RepositorioDeLogsSqlite:
             # A camada de cima não precisa conhecer o SQLite.
             raise ValueError(f"Evento de log duplicado ou inválido: {evento.evento_id}") from erro
 
+    @_com_trava
     def listar_por_aluno(self, aluno_ref: str) -> list[EventoDeLog]:
         linhas = self._conexao.execute(
             """
@@ -120,6 +138,7 @@ class RepositorioDeLogsSqlite:
             for linha in linhas
         ]
 
+    @_com_trava
     def buscar_conteudo(self, evento_id: str) -> ConteudoDeLog | None:
         linha = self._conexao.execute(
             "SELECT evento_id, prompt, resposta, expira_em FROM conteudos WHERE evento_id = ?",
@@ -134,6 +153,7 @@ class RepositorioDeLogsSqlite:
             expira_em=datetime.fromisoformat(linha[3]),
         )
 
+    @_com_trava
     def apagar_aluno(self, aluno_ref: str) -> int:
         with self._conexao:
             # Primeiro o conteúdo (filho), depois o evento (pai).
@@ -147,6 +167,7 @@ class RepositorioDeLogsSqlite:
             cursor = self._conexao.execute("DELETE FROM eventos WHERE aluno_ref = ?", (aluno_ref,))
             return cursor.rowcount
 
+    @_com_trava
     def apagar_conteudo_expirado(self, agora: datetime) -> int:
         with self._conexao:
             cursor = self._conexao.execute(
