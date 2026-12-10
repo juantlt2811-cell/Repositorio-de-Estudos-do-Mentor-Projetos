@@ -106,7 +106,7 @@ def test_o_prompt_lista_os_criterios_do_desafio_o_nivel_e_o_readme():
     caso.executar(perfil(), desafio(), README)
 
     (requisicao,) = provedor.requisicoes
-    assert (requisicao.etapa, requisicao.prompt_versao) == ("avaliador", "readme-v1")
+    assert (requisicao.etapa, requisicao.prompt_versao) == ("avaliador", "readme-v2")
     usuario = requisicao.prompt_usuario
     assert "Desafio: Minha primeira página\n" in usuario
     assert "Nível: guiado\n" in usuario
@@ -174,7 +174,7 @@ def test_registra_o_log_com_a_referencia_do_aluno():
 
     (evento,) = logs.eventos
     assert (evento.aluno_ref, evento.etapa, evento.run_id) == ("aluno_0042", "avaliador", "run-5")
-    assert evento.prompt_versao == "readme-v1" and evento.criado_em == T0 and evento.flags == ()
+    assert evento.prompt_versao == "readme-v2" and evento.criado_em == T0 and evento.flags == ()
     assert logs.conteudos[0].resposta == resposta()
 
 
@@ -282,3 +282,23 @@ def test_integracao_dado_pessoal_no_readme_nao_chega_ao_provedor_nem_ao_banco(tm
     assert b"canario.aluno@exemplo.com" not in caminho.read_bytes()
     (evento,) = logs.listar_por_aluno("aluno_0007")
     assert evento.etapa == "avaliador" and evento.flags == ()
+
+
+def test_pede_ao_provedor_resposta_em_json():
+    caso, provedor, _ = montar()
+
+    caso.executar(perfil(), desafio(), README)
+
+    assert provedor.requisicoes[0].resposta_em_json is True
+
+
+def test_o_prompt_explica_os_marcadores_de_dados_removidos_e_proibe_pedir_para_substitui_los():
+    # Achado da calibração: o modelo viu [LINK_PERFIL] e mandou o estudante "trocar o texto genérico".
+    caso, provedor, _ = montar()
+
+    caso.executar(perfil(), desafio(), README)
+
+    sistema = provedor.requisicoes[0].prompt_sistema
+    for marcador in ("[LINK_PERFIL]", "[EMAIL]", "[CPF]", "[TELEFONE]"):
+        assert marcador in sistema
+    assert "privacidade" in sistema and "nunca peça" in sistema.lower()
