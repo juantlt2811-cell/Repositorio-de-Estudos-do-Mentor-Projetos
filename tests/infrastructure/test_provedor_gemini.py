@@ -131,3 +131,40 @@ def test_nao_forca_json_quando_a_requisicao_nao_pede():
     ProvedorGemini(cliente, "modelo-x").gerar(requisicao("p", "s"))
 
     assert "response_mime_type" not in chamadas[0]["config"]
+
+
+# --- Limite de tempo e tentativas do cliente real ------------------------------
+
+
+class ClienteQueGuardaOsArgumentos:
+    argumentos = None
+
+    def __init__(self, **kwargs):
+        type(self).argumentos = kwargs
+
+
+def test_o_cliente_real_nasce_com_tempo_limite_e_sem_tentativas_automaticas(monkeypatch):
+    # O padrão do SDK é sem limite de tempo e 5 tentativas: um modelo lento deixa a tela parada por minutos.
+    monkeypatch.setattr("google.genai.Client", ClienteQueGuardaOsArgumentos)
+
+    criar_cliente_gemini("chave-de-teste")
+
+    argumentos = ClienteQueGuardaOsArgumentos.argumentos
+    assert argumentos["api_key"] == "chave-de-teste"
+    assert argumentos["http_options"].timeout == 30_000  # milissegundos
+    assert argumentos["http_options"].retry_options.attempts == 1
+
+
+def test_tempo_limite_e_tentativas_podem_ser_ajustados(monkeypatch):
+    monkeypatch.setattr("google.genai.Client", ClienteQueGuardaOsArgumentos)
+
+    criar_cliente_gemini("k", tempo_limite_s=12.5, tentativas=3)
+
+    opcoes = ClienteQueGuardaOsArgumentos.argumentos["http_options"]
+    assert opcoes.timeout == 12_500 and opcoes.retry_options.attempts == 3
+
+
+@pytest.mark.parametrize("tempo, tentativas", [(0, 1), (-5, 1), (30, 0), (30, -1)])
+def test_tempo_e_tentativas_invalidos_sao_recusados(tempo, tentativas):
+    with pytest.raises(ValueError):
+        criar_cliente_gemini("k", tempo_limite_s=tempo, tentativas=tentativas)
