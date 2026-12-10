@@ -40,7 +40,7 @@ python -m streamlit run mentor/interface/app.py
 
 Por padrão o app roda em **modo offline**: as respostas são simuladas por regras simples, sem internet e sem chave. Serve para demonstrar o fluxo, não é avaliação de verdade.
 
-Para usar o Gemini (plano gratuito, **apenas dados fictícios**), copie `.env.example` para `.env`, preencha `MENTOR_MODO=gemini`, `GEMINI_API_KEY` e `GEMINI_MODEL`, e carregue essas variáveis no terminal antes de rodar. O `.env` nunca vai para o Git.
+Para usar o Gemini (plano gratuito, **apenas dados fictícios**), copie `.env.example` para `.env`, preencha `MENTOR_MODO=gemini`, `GEMINI_API_KEY` e `GEMINI_MODEL`, e carregue essas variáveis no terminal antes de rodar. `GEMINI_MODEL` aceita vários modelos separados por vírgula, em ordem de preferência: se um deixar de responder (aposentado, cota ou instabilidade), o próximo da lista é usado, e o modelo que respondeu fica registrado nos logs. O `.env` nunca vai para o Git.
 
 ## Calibração dos prompts
 
