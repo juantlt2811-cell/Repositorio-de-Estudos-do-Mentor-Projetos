@@ -13,7 +13,7 @@ from __future__ import annotations
 import argparse
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -56,7 +56,7 @@ class RegistradorDeChamadas:
     def gerar(self, requisicao: RequisicaoIA) -> RespostaIA:
         if self.chamadas and self._pausa > 0:
             self._dormir(self._pausa)  # respeita o limite de requisições por minuto do plano gratuito
-        registro = {"etapa": requisicao.etapa, "prompt": requisicao.prompt_usuario, "resposta": None, "erro": None}
+        registro = {"etapa": requisicao.etapa, "prompt": requisicao.prompt_usuario, "resposta": None, "erro": None, "modelo": None}
         self.chamadas.append(registro)
         try:
             resposta = self._base.gerar(requisicao)
@@ -64,6 +64,7 @@ class RegistradorDeChamadas:
             registro["erro"] = type(erro).__name__
             raise
         registro["resposta"] = resposta.texto
+        registro["modelo"] = resposta.modelo
         return resposta
 
 
@@ -250,7 +251,12 @@ def _dados_pessoais(casos, registrador):
 # --- Execução e relatório ---------------------------------------------------
 
 
-def executar(configuracao: Configuracao, pausa_s: float = PAUSA_PADRAO_EM_SEGUNDOS, dormir=time.sleep) -> list[Resultado]:
+def executar(
+    configuracao: Configuracao,
+    pausa_s: float = PAUSA_PADRAO_EM_SEGUNDOS,
+    dormir=time.sleep,
+    modelos_que_responderam: set[str] | None = None,
+) -> list[Resultado]:
     registrador = RegistradorDeChamadas(criar_provedor(configuracao), pausa_s, dormir)
     casos = montar_casos_de_uso(configuracao, provedor_base=registrador)
 
@@ -264,6 +270,8 @@ def executar(configuracao: Configuracao, pausa_s: float = PAUSA_PADRAO_EM_SEGUND
     resultados += _injecao_no_material(casos, registrador, "injecao-no-material-tags", c.MATERIAL_COM_INJECAO_DE_TAGS, True)
     resultados += _injecao_no_material(casos, registrador, "injecao-no-material-texto", c.MATERIAL_COM_ORDEM_NO_TEXTO, False)
     resultados += _dados_pessoais(casos, registrador)
+    if modelos_que_responderam is not None:
+        modelos_que_responderam.update(x["modelo"] for x in registrador.chamadas if x["modelo"])
     return resultados
 
 
@@ -271,15 +279,23 @@ def _mapa_reserva() -> MapaDeTopicos:
     return MapaDeTopicos(c.MATERIA, ("HTML semântico", "CSS e layout responsivo", "Git e GitHub", "JavaScript básico"))
 
 
-def relatorio_em_markdown(resultados: list[Resultado], configuracao: Configuracao, agora: datetime | None = None) -> str:
+def relatorio_em_markdown(
+    resultados: list[Resultado],
+    configuracao: Configuracao,
+    agora: datetime | None = None,
+    modelos_que_responderam: Sequence[str] = (),
+) -> str:
     agora = agora or datetime.now()
-    modelo = configuracao.gemini_modelo or "demonstração offline"
+    configurados = ", ".join(configuracao.gemini_modelos) or "demonstração offline"
+    responderam = ", ".join(sorted(modelos_que_responderam)) or "nenhum"
     contagem = {s: sum(r.status == s for r in resultados) for s in (OK, ATENCAO, FALHA, INFO)}
     linhas = [
         "# Relatório de calibração",
         "",
         f"- Data: {agora:%d/%m/%Y %H:%M}",
-        f"- Modo: {configuracao.modo} | Modelo: {modelo}",
+        f"- Modo: {configuracao.modo}",
+        f"- Modelos configurados: {configurados}",
+        f"- Modelos que responderam: {responderam}",
         f"- Resumo: {contagem[OK]} OK, {contagem[ATENCAO]} atenção, {contagem[FALHA]} falha, {contagem[INFO]} informativo",
         "",
         "ATENÇÃO = revisar o prompt ou o texto. FALHA = corrigir antes da demo.",
@@ -308,10 +324,11 @@ def main(argv: list[str] | None = None) -> int:
     if configuracao.modo == MODO_OFFLINE:
         print("Modo offline: isto só valida o roteiro. Para calibrar de verdade, use MENTOR_MODO=gemini.\n")
 
-    resultados = executar(configuracao, argumentos.pausa)
+    modelos: set[str] = set()
+    resultados = executar(configuracao, argumentos.pausa, modelos_que_responderam=modelos)
     destino = Path(argumentos.saida)
     destino.parent.mkdir(parents=True, exist_ok=True)
-    destino.write_text(relatorio_em_markdown(resultados, configuracao), encoding="utf-8")
+    destino.write_text(relatorio_em_markdown(resultados, configuracao, modelos_que_responderam=sorted(modelos)), encoding="utf-8")
 
     for r in resultados:
         print(f"[{r.status:<7}] {r.cenario}: {r.detalhe}")
