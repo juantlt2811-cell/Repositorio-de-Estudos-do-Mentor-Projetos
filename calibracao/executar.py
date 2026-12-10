@@ -82,8 +82,9 @@ def _executar(registrador, cenario: str, acao: Callable, avaliar: Callable) -> l
         valor = acao()
     except ErroDeFormatoDaResposta:
         return [Resultado(cenario, FALHA, "O modelo respondeu fora do formato esperado.", _brutas(registrador.chamadas[inicio:]))]
-    except ErroDoProvedor:
-        return [Resultado(cenario, FALHA, "O provedor falhou (cota, rede ou chave?).", _brutas(registrador.chamadas[inicio:]))]
+    except ErroDoProvedor as erro:
+        # A mensagem do provedor é fixa e segura (tipo e código do erro, nunca o texto enviado).
+        return [Resultado(cenario, FALHA, f"O provedor falhou (cota, rede ou chave?): {erro}", _brutas(registrador.chamadas[inicio:]))]
     except DadoPessoalDetectado:
         return [Resultado(cenario, FALHA, "Dado pessoal não removido: o envio foi bloqueado.")]
     except ValueError as erro:

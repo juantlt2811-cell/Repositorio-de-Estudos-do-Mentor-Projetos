@@ -317,3 +317,15 @@ def test_o_roteiro_informa_qual_modelo_respondeu_quando_ha_troca(monkeypatch):
     executar(OFFLINE, pausa_s=0, modelos_que_responderam=modelos)
 
     assert modelos == {"modelo-b"}
+
+
+def test_falha_do_provedor_mostra_o_codigo_para_ajudar_a_diagnosticar(monkeypatch):
+    class Aposentado:
+        def gerar(self, requisicao):
+            raise ErroDoProvedor("Falha ao chamar o provedor de IA (ClientError, código 404).")
+
+    com_provedor(monkeypatch, Aposentado())
+
+    resultado = por_cenario(executar(OFFLINE, pausa_s=0))["mapa-de-topicos"]
+
+    assert resultado.status == FALHA and "código 404" in resultado.detalhe

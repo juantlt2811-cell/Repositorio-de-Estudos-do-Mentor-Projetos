@@ -16,6 +16,7 @@ class RequisicaoIA:
     prompt_sistema: str
     prompt_usuario: str
     prompt_versao: str
+    resposta_em_json: bool = False  # pede ao provedor que garanta JSON válido, se ele souber
 
 
 @dataclass(frozen=True)

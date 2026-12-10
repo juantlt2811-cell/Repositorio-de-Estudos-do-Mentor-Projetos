@@ -111,6 +111,7 @@ class GerarDesafio:
             prompt_sistema=PROMPT_SISTEMA,
             prompt_usuario=self._montar_prompt(perfil, mapa, integrantes),
             prompt_versao=PROMPT_VERSAO,
+            resposta_em_json=True,
         )
         # A referência do aluno vai só para o log; o modelo nunca a recebe.
         return self._chamada.executar(requisicao, self._interpretar, perfil.aluno_ref, run_id)

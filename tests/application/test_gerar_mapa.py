@@ -194,3 +194,11 @@ def test_material_exatamente_no_limite_e_aceito():
     caso.executar("Fundamentos Web", "x" * TAMANHO_MAXIMO_DO_MATERIAL)
 
     assert len(provedor.requisicoes) == 1
+
+
+def test_pede_ao_provedor_resposta_em_json():
+    caso, provedor, _ = montar()
+
+    caso.executar("Fundamentos Web", "Aula 1: HTML.")
+
+    assert provedor.requisicoes[0].resposta_em_json is True
