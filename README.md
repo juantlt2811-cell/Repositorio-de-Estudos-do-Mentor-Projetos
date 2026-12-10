@@ -42,6 +42,16 @@ Por padrão o app roda em **modo offline**: as respostas são simuladas por regr
 
 Para usar o Gemini (plano gratuito, **apenas dados fictícios**), copie `.env.example` para `.env`, preencha `MENTOR_MODO=gemini`, `GEMINI_API_KEY` e `GEMINI_MODEL`, e carregue essas variáveis no terminal antes de rodar. O `.env` nunca vai para o Git.
 
+## Calibração dos prompts
+
+Os prompts precisam ser testados com o modelo real. O roteiro usa apenas material **fictício** (`calibracao/cenarios.py`), faz cerca de 10 chamadas e confere: formato das respostas, qualidade do mapa, do desafio e do feedback, resistência a instruções escondidas no material e no README, e remoção de dados pessoais.
+
+```bash
+python -m calibracao.executar
+```
+
+O relatório fica em `data/calibracao.md` (pasta ignorada pelo Git). Em modo offline o roteiro só valida a si mesmo.
+
 ## Ambiente de desenvolvimento
 
 O projeto usa um ambiente virtual (`.venv`) para isolar as dependências. Ele não é versionado.
