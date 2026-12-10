@@ -10,10 +10,12 @@ from mentor.composicao import (
     Configuracao,
     ErroDeConfiguracao,
     configuracao_do_ambiente,
+    criar_provedor,
+    montar_casos_de_uso,
     montar_mentor,
 )
 from mentor.application.portas import Documento
-from mentor.domain.entidades import PerfilAcademico
+from mentor.domain.entidades import Desafio, PerfilAcademico
 from mentor.infrastructure.logs_sqlite import RepositorioDeLogsSqlite
 from mentor.infrastructure.provedor_demonstracao import ProvedorDeDemonstracao
 from mentor.infrastructure.sanitizador_regex import SanitizadorRegex
@@ -245,3 +247,26 @@ def test_gitignore_protege_os_segredos_do_streamlit_mas_nao_a_config():
 
     assert ".streamlit/secrets.toml" in linhas
     assert ".streamlit" not in linhas and ".streamlit/" not in linhas  # a config precisa ser versionada
+
+
+def test_casos_de_uso_expostos_usam_a_mesma_ligacao_protegida_do_mentor():
+    espiao = ProvedorEspiao()
+    casos = montar_casos_de_uso(Configuracao(caminho_dos_logs=":memory:"), provedor_base=espiao)
+    desafio = Desafio("t", "e", ("r",), ("A página abre sem erros",))
+
+    casos.avaliar_readme.executar(perfil(), desafio, "# Projeto\n\nFeito por canario.aluno@exemplo.com.")
+
+    enviado = espiao.requisicoes[0].prompt_usuario
+    assert "canario.aluno@exemplo.com" not in enviado and "[EMAIL]" in enviado
+
+
+def test_o_mentor_e_montado_a_partir_dos_mesmos_casos_de_uso():
+    casos = montar_casos_de_uso(Configuracao(caminho_dos_logs=":memory:"))
+
+    sessao = casos.criar_mentor().iniciar_sessao(perfil())
+
+    assert sessao.preparar_materia("- HTML básico").topicos == ("HTML básico",)
+
+
+def test_criar_provedor_devolve_o_de_demonstracao_no_modo_offline():
+    assert isinstance(criar_provedor(Configuracao()), ProvedorDeDemonstracao)

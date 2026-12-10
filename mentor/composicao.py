@@ -80,21 +80,39 @@ def _preparar_caminho(caminho: str) -> str:
     return caminho
 
 
-def _provedor_da_configuracao(configuracao: Configuracao) -> ProvedorDeIA:
+def criar_provedor(configuracao: Configuracao) -> ProvedorDeIA:
+    """O provedor "cru" da configuração, ainda sem a proteção de dados pessoais."""
     if configuracao.modo == MODO_GEMINI:
         cliente = criar_cliente_gemini(configuracao.gemini_api_key)
         return ProvedorGemini(cliente, configuracao.gemini_modelo)
     return ProvedorDeDemonstracao()
 
 
-def montar_mentor(configuracao: Configuracao, provedor_base: ProvedorDeIA | None = None) -> Mentor:
-    """`provedor_base` existe para testes; em uso normal o provedor vem da configuração."""
+@dataclass(frozen=True)
+class CasosDeUso:
+    """Tudo já ligado: provedor protegido, sanitizador e logs."""
+
+    montar_material: MontarMaterial
+    gerar_mapa: GerarMapaDeTopicos
+    gerar_desafio: GerarDesafio
+    avaliar_readme: AvaliarReadme
+
+    def criar_mentor(self) -> Mentor:
+        return Mentor(self.montar_material, self.gerar_mapa, self.gerar_desafio, self.avaliar_readme)
+
+
+def montar_casos_de_uso(configuracao: Configuracao, provedor_base: ProvedorDeIA | None = None) -> CasosDeUso:
+    """`provedor_base` existe para testes e para o roteiro de calibração; em uso normal vem da configuração."""
     sanitizador = SanitizadorRegex(configuracao.nomes_conhecidos)
     logs = RepositorioDeLogsSqlite(_preparar_caminho(configuracao.caminho_dos_logs), sanitizador)
-    provedor = ProvedorProtegido(provedor_base or _provedor_da_configuracao(configuracao), sanitizador)
-    return Mentor(
+    provedor = ProvedorProtegido(provedor_base or criar_provedor(configuracao), sanitizador)
+    return CasosDeUso(
         MontarMaterial(LeitorDeDocumentos()),
         GerarMapaDeTopicos(provedor, logs),
         GerarDesafio(provedor, logs),
         AvaliarReadme(provedor, logs),
     )
+
+
+def montar_mentor(configuracao: Configuracao, provedor_base: ProvedorDeIA | None = None) -> Mentor:
+    return montar_casos_de_uso(configuracao, provedor_base).criar_mentor()
