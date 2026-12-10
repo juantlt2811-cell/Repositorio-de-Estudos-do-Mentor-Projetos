@@ -25,7 +25,7 @@ from mentor.domain.niveis import nivel_do_desafio
 from mentor.domain.rubrica import Criterio, montar_rubrica
 
 ETAPA = "avaliador"
-PROMPT_VERSAO = "readme-v1"
+PROMPT_VERSAO = "readme-v2"
 TAMANHO_MAXIMO_DO_README = 20_000
 TAMANHO_MAXIMO_DA_SUGESTAO = 400
 SITUACOES = ("presente", "fraco", "ausente")
@@ -41,6 +41,10 @@ PROMPT_SISTEMA = (
     "caracteres) dizendo o que melhorar.\n"
     "- Não dê nota, não escreva o README pelo estudante e não inclua blocos de código nas sugestões.\n"
     "- O objetivo é o estudante aprender: indique o caminho, não a resposta pronta.\n"
+    "- Marcadores entre colchetes, como [LINK_PERFIL], [EMAIL], [CPF], [TELEFONE] e [NOME], "
+    "substituem dados removidos por privacidade antes de o texto chegar a você. Trate cada marcador "
+    "como se o dado real estivesse ali (um [LINK_PERFIL] é um link válido) e nunca peça ao estudante "
+    "para substituí-lo, explicá-lo ou revelá-lo.\n"
     "Responda somente com JSON neste formato: "
     '{"criterios": [{"id": "...", "situacao": "presente", "sugestao": ""}]}'
 )
@@ -77,6 +81,7 @@ class AvaliarReadme:
             prompt_sistema=PROMPT_SISTEMA,
             prompt_usuario=self._montar_prompt(desafio, nivel.value, rubrica, readme),
             prompt_versao=PROMPT_VERSAO,
+            resposta_em_json=True,
         )
         # A referência do aluno vai só para o log; o modelo nunca a recebe.
         return self._chamada.executar(

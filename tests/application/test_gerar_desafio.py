@@ -226,3 +226,11 @@ def test_integracao_dado_pessoal_no_curso_nao_chega_ao_provedor_e_o_log_fica_do_
     assert "[EMAIL]" in falso.requisicoes[0].prompt_usuario
     (evento,) = logs.listar_por_aluno("aluno_0007")
     assert evento.etapa == "gerador" and evento.flags == ()
+
+
+def test_pede_ao_provedor_resposta_em_json():
+    caso, provedor, _ = montar()
+
+    caso.executar(perfil(), mapa())
+
+    assert provedor.requisicoes[0].resposta_em_json is True

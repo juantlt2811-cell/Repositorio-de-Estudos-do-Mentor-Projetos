@@ -68,6 +68,7 @@ class GerarMapaDeTopicos:
             prompt_sistema=PROMPT_SISTEMA,
             prompt_usuario=self._montar_prompt(materia_limpa, material),
             prompt_versao=PROMPT_VERSAO,
+            resposta_em_json=True,
         )
         return self._chamada.executar(
             requisicao,

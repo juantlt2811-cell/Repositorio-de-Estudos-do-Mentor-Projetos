@@ -38,11 +38,15 @@ class ProvedorGemini:
         self._modelo = modelo
 
     def gerar(self, requisicao: RequisicaoIA) -> RespostaIA:
+        configuracao = {"system_instruction": requisicao.prompt_sistema}
+        if requisicao.resposta_em_json:
+            # O modelo passa a só emitir JSON válido (sem escapes de acento quebrados).
+            configuracao["response_mime_type"] = "application/json"
         try:
             resposta = self._cliente.models.generate_content(
                 model=self._modelo,
                 contents=requisicao.prompt_usuario,
-                config={"system_instruction": requisicao.prompt_sistema},
+                config=configuracao,
             )
         except Exception as erro:
             # `from None` corta o encadeamento: a causa original não vai parar em logs.
