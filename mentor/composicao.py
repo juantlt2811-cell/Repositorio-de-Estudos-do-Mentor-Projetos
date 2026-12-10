@@ -19,6 +19,7 @@ from mentor.application.gerar_mapa import GerarMapaDeTopicos
 from mentor.application.montar_material import MontarMaterial
 from mentor.application.orquestrador import Mentor
 from mentor.application.portas import ProvedorDeIA
+from mentor.application.provedor_com_alternativas import ProvedorComAlternativas
 from mentor.application.provedor_protegido import ProvedorProtegido
 from mentor.infrastructure.leitor_de_documentos import LeitorDeDocumentos
 from mentor.infrastructure.logs_sqlite import RepositorioDeLogsSqlite
@@ -49,13 +50,23 @@ class Configuracao:
     gemini_modelo: str = ""
     nomes_conhecidos: tuple[str, ...] = ()
 
+    @property
+    def gemini_modelos(self) -> tuple[str, ...]:
+        """GEMINI_MODEL aceita vários modelos separados por vírgula, em ordem de preferência."""
+        modelos: list[str] = []
+        for nome in self.gemini_modelo.split(","):
+            nome = nome.strip()
+            if nome and nome not in modelos:
+                modelos.append(nome)
+        return tuple(modelos)
+
     def __post_init__(self) -> None:
         if self.modo not in (MODO_OFFLINE, MODO_GEMINI):
             raise ErroDeConfiguracao(f"{VAR_MODO} deve ser '{MODO_OFFLINE}' ou '{MODO_GEMINI}'.")
         if self.modo == MODO_GEMINI:
             if not self.gemini_api_key.strip():
                 raise ErroDeConfiguracao(f"{VAR_CHAVE} é obrigatória no modo {MODO_GEMINI}.")
-            if not self.gemini_modelo.strip():
+            if not self.gemini_modelos:
                 raise ErroDeConfiguracao(f"{VAR_MODELO} é obrigatório no modo {MODO_GEMINI}.")
 
 
@@ -84,7 +95,8 @@ def criar_provedor(configuracao: Configuracao) -> ProvedorDeIA:
     """O provedor "cru" da configuração, ainda sem a proteção de dados pessoais."""
     if configuracao.modo == MODO_GEMINI:
         cliente = criar_cliente_gemini(configuracao.gemini_api_key)
-        return ProvedorGemini(cliente, configuracao.gemini_modelo)
+        provedores = [ProvedorGemini(cliente, modelo) for modelo in configuracao.gemini_modelos]
+        return provedores[0] if len(provedores) == 1 else ProvedorComAlternativas(provedores)
     return ProvedorDeDemonstracao()
 
 
