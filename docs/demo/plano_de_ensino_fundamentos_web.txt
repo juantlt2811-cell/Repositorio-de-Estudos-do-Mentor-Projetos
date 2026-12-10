@@ -1,0 +1,16 @@
+HTML semântico: estrutura da página, títulos, listas, links e imagens
+CSS: seletores, modelo de caixa, flexbox e layout responsivo
+Controle de versão com Git e GitHub: commits, branches e pull requests
+JavaScript básico: variáveis, funções e manipulação do DOM
+Acessibilidade e boas práticas de escrita de código
+Publicação de páginas com GitHub Pages
+
+Plano de Ensino: Fundamentos Web (documento fictício para demonstração)
+Curso: Análise e Desenvolvimento de Sistemas. Carga horária: 60 horas.
+
+Ementa
+Introdução ao desenvolvimento de páginas web: estrutura, estilo, interatividade
+básica, versionamento de código e publicação.
+
+Avaliação
+Um projeto por mês, entregue em repositório com README.
