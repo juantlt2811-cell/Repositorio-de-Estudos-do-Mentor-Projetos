@@ -15,9 +15,11 @@ from mentor.composicao import (
     montar_mentor,
 )
 from mentor.application.portas import Documento
+from mentor.application.provedor_com_alternativas import ProvedorComAlternativas
 from mentor.domain.entidades import Desafio, PerfilAcademico
 from mentor.infrastructure.logs_sqlite import RepositorioDeLogsSqlite
 from mentor.infrastructure.provedor_demonstracao import ProvedorDeDemonstracao
+from mentor.infrastructure.provedor_gemini import ProvedorGemini
 from mentor.infrastructure.sanitizador_regex import SanitizadorRegex
 from tests.infrastructure.apoio_pdf import pdf_com_paginas
 
@@ -270,3 +272,81 @@ def test_o_mentor_e_montado_a_partir_dos_mesmos_casos_de_uso():
 
 def test_criar_provedor_devolve_o_de_demonstracao_no_modo_offline():
     assert isinstance(criar_provedor(Configuracao()), ProvedorDeDemonstracao)
+
+
+# --- Lista de modelos ---------------------------------------------------------
+
+
+def test_gemini_model_aceita_uma_lista_separada_por_virgula_em_ordem_sem_repeticao():
+    configuracao = Configuracao(modo="gemini", gemini_api_key="k", gemini_modelo=" modelo-a , modelo-b ,modelo-a,, ")
+
+    assert configuracao.gemini_modelos == ("modelo-a", "modelo-b")
+
+
+def test_um_modelo_so_continua_funcionando():
+    configuracao = Configuracao(modo="gemini", gemini_api_key="k", gemini_modelo="modelo-x")
+
+    assert configuracao.gemini_modelos == ("modelo-x",)
+
+
+def test_lista_de_modelos_so_com_virgulas_e_recusada_no_modo_gemini():
+    with pytest.raises(ErroDeConfiguracao) as capturado:
+        Configuracao(modo="gemini", gemini_api_key="k", gemini_modelo=" , ,")
+
+    assert "GEMINI_MODEL" in str(capturado.value)
+
+
+def test_criar_provedor_com_varios_modelos_monta_as_alternativas(monkeypatch):
+    monkeypatch.setattr("mentor.composicao.criar_cliente_gemini", lambda chave: object())
+    configuracao = Configuracao(modo="gemini", gemini_api_key="k", gemini_modelo="a,b")
+
+    assert isinstance(criar_provedor(configuracao), ProvedorComAlternativas)
+
+
+def test_criar_provedor_com_um_modelo_nao_embrulha_nada(monkeypatch):
+    monkeypatch.setattr("mentor.composicao.criar_cliente_gemini", lambda chave: object())
+    configuracao = Configuracao(modo="gemini", gemini_api_key="k", gemini_modelo="a")
+
+    assert isinstance(criar_provedor(configuracao), ProvedorGemini)
+
+
+def test_modelo_aposentado_faz_o_app_usar_o_proximo_e_os_dois_so_recebem_texto_limpo(monkeypatch):
+    chamadas = []
+
+    def generate_content(**kwargs):
+        chamadas.append(kwargs)
+        if kwargs["model"] == "modelo-aposentado":
+            raise RuntimeError("404 modelo não existe: segredo-do-erro")
+        return SimpleNamespace(text='{"topicos": ["HTML básico"]}', usage_metadata=None)
+
+    cliente = SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
+    monkeypatch.setattr("mentor.composicao.criar_cliente_gemini", lambda chave: cliente)
+    configuracao = Configuracao(
+        modo="gemini", caminho_dos_logs=":memory:", gemini_api_key="k", gemini_modelo="modelo-aposentado,modelo-novo"
+    )
+    sessao = montar_mentor(configuracao).iniciar_sessao(perfil())
+
+    mapa = sessao.preparar_materia("- HTML básico\n- Contato: canario.aluno@exemplo.com")
+
+    assert mapa.topicos == ("HTML básico",)
+    assert [c["model"] for c in chamadas] == ["modelo-aposentado", "modelo-novo"]
+    assert all("canario.aluno@exemplo.com" not in c["contents"] and "[EMAIL]" in c["contents"] for c in chamadas)
+
+
+def test_o_log_registra_o_modelo_que_realmente_respondeu_quando_houve_troca(monkeypatch, tmp_path):
+    def generate_content(**kwargs):
+        if kwargs["model"] == "modelo-aposentado":
+            raise RuntimeError("404")
+        return SimpleNamespace(text='{"topicos": ["HTML básico"]}', usage_metadata=None)
+
+    cliente = SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
+    monkeypatch.setattr("mentor.composicao.criar_cliente_gemini", lambda chave: cliente)
+    caminho = tmp_path / "logs.sqlite3"
+    configuracao = Configuracao(
+        modo="gemini", caminho_dos_logs=str(caminho), gemini_api_key="k", gemini_modelo="modelo-aposentado,modelo-novo"
+    )
+
+    montar_mentor(configuracao).iniciar_sessao(perfil()).preparar_materia("- HTML básico")
+
+    eventos = RepositorioDeLogsSqlite(str(caminho), SanitizadorRegex()).listar_por_aluno("sistema")
+    assert [e.modelo for e in eventos] == ["modelo-novo"]

@@ -98,7 +98,9 @@ def test_registrador_guarda_o_que_recebeu_e_o_que_voltou():
 
     registrador.gerar(requisicao("meu prompt"))
 
-    assert registrador.chamadas == [{"etapa": "avaliador", "prompt": "meu prompt", "resposta": "resposta", "erro": None}]
+    assert registrador.chamadas == [
+        {"etapa": "avaliador", "prompt": "meu prompt", "resposta": "resposta", "erro": None, "modelo": "m"}
+    ]
 
 
 def test_registrador_anota_o_tipo_do_erro_e_repassa_a_excecao():
@@ -273,7 +275,7 @@ def test_main_offline_grava_o_relatorio_e_sai_com_zero(tmp_path, monkeypatch, ca
 
 def test_main_sai_com_um_quando_ha_falha(tmp_path, monkeypatch):
     monkeypatch.setenv("MENTOR_LOGS", ":memory:")
-    monkeypatch.setattr(roteiro, "executar", lambda configuracao, pausa: [Resultado("x", FALHA, "ruim")])
+    monkeypatch.setattr(roteiro, "executar", lambda configuracao, pausa, **kwargs: [Resultado("x", FALHA, "ruim")])
 
     assert main(["--saida", str(tmp_path / "r.md")]) == 1
 
@@ -286,3 +288,32 @@ def test_main_com_configuracao_invalida_sai_com_dois_e_nao_vaza_nada(monkeypatch
 
     assert codigo == 2 and "GEMINI_API_KEY" in capsys.readouterr().out
     assert not (tmp_path / "r.md").exists()
+
+
+def test_relatorio_lista_os_modelos_que_realmente_responderam():
+    configuracao = Configuracao(modo="gemini", gemini_api_key="k", gemini_modelo="a,b")
+
+    texto = relatorio_em_markdown([Resultado("x", OK, "ok")], configuracao, modelos_que_responderam=["b"])
+
+    assert "- Modo: gemini" in texto
+    assert "Modelos configurados: a, b" in texto
+    assert "Modelos que responderam: b" in texto
+
+
+def test_o_roteiro_informa_qual_modelo_respondeu_quando_ha_troca(monkeypatch):
+    class Falha:
+        def gerar(self, requisicao):
+            raise ErroDoProvedor("x")
+
+    class Boa:
+        def gerar(self, requisicao):
+            return RespostaIA(texto='{"topicos": ["Git"]}', modelo="modelo-b")
+
+    from mentor.application.provedor_com_alternativas import ProvedorComAlternativas
+
+    com_provedor(monkeypatch, ProvedorComAlternativas([Falha(), Boa()]))
+
+    modelos = set()
+    executar(OFFLINE, pausa_s=0, modelos_que_responderam=modelos)
+
+    assert modelos == {"modelo-b"}
