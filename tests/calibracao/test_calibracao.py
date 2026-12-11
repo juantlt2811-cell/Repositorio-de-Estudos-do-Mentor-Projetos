@@ -262,32 +262,66 @@ def test_relatorio_traz_resumo_tabela_e_detalhes_sem_a_chave_da_api():
     assert "chave-secreta-123" not in texto
 
 
-def test_main_offline_grava_o_relatorio_e_sai_com_zero(tmp_path, monkeypatch, capsys):
+def test_main_offline_grava_o_relatorio_da_rodada_e_o_historico_e_sai_com_zero(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("MENTOR_LOGS", ":memory:")
     monkeypatch.delenv("MENTOR_MODO", raising=False)
-    saida = tmp_path / "pasta" / "relatorio.md"
+    pasta = tmp_path / "calibracao"
 
-    codigo = main(["--pausa", "0", "--saida", str(saida)])
+    codigo = main(["--pausa", "0", "--pasta", str(pasta)])
 
-    assert codigo == 0 and saida.read_text(encoding="utf-8").startswith("# Relatório de calibração")
+    relatorios = [p for p in pasta.glob("2*.md")]
+    assert codigo == 0 and len(relatorios) == 1
+    texto = relatorios[0].read_text(encoding="utf-8")
+    assert texto.startswith("# Relatório de calibração")
+    assert "readme-v2" in texto and "Commit:" in texto and "Chamadas ao modelo:" in texto
+    assert (pasta / "historico.md").exists()
     assert "Modo offline" in capsys.readouterr().out
+
+
+def test_duas_rodadas_guardam_dois_relatorios_e_duas_linhas_no_historico(tmp_path, monkeypatch):
+    monkeypatch.setenv("MENTOR_LOGS", ":memory:")
+    monkeypatch.delenv("MENTOR_MODO", raising=False)
+    pasta = tmp_path / "calibracao"
+
+    main(["--pausa", "0", "--pasta", str(pasta)])
+    main(["--pausa", "0", "--pasta", str(pasta)])
+
+    assert len(list(pasta.glob("2*.md"))) == 2
+    linhas = (pasta / "historico.md").read_text(encoding="utf-8").splitlines()
+    assert len([x for x in linhas if x.startswith("| ") and "Data" not in x]) == 2
 
 
 def test_main_sai_com_um_quando_ha_falha(tmp_path, monkeypatch):
     monkeypatch.setenv("MENTOR_LOGS", ":memory:")
     monkeypatch.setattr(roteiro, "executar", lambda configuracao, pausa, **kwargs: [Resultado("x", FALHA, "ruim")])
 
-    assert main(["--saida", str(tmp_path / "r.md")]) == 1
+    assert main(["--pasta", str(tmp_path)]) == 1
+    assert "| 0 | 0 | 1 |" in (tmp_path / "historico.md").read_text(encoding="utf-8")
 
 
 def test_main_com_configuracao_invalida_sai_com_dois_e_nao_vaza_nada(monkeypatch, capsys, tmp_path):
     monkeypatch.setenv("MENTOR_MODO", "gemini")
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
 
-    codigo = main(["--saida", str(tmp_path / "r.md")])
+    codigo = main(["--pasta", str(tmp_path / "calibracao")])
 
     assert codigo == 2 and "GEMINI_API_KEY" in capsys.readouterr().out
-    assert not (tmp_path / "r.md").exists()
+    assert not (tmp_path / "calibracao").exists()
+
+
+def test_o_roteiro_conta_as_chamadas_feitas_ao_modelo(monkeypatch):
+    monkeypatch.setenv("MENTOR_LOGS", ":memory:")
+    metricas = {}
+
+    executar(Configuracao(), 0, metricas=metricas)
+
+    assert metricas["chamadas"] >= 1
+
+
+def test_relatorio_mostra_os_detalhes_recebidos():
+    texto = relatorio_em_markdown([], Configuracao(), detalhes=[("Commit", "abc1234")])
+
+    assert "- Commit: abc1234" in texto
 
 
 def test_relatorio_lista_os_modelos_que_realmente_responderam():

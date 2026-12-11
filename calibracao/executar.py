@@ -19,6 +19,7 @@ from datetime import datetime
 from pathlib import Path
 
 from calibracao import cenarios as c
+from calibracao.historico import LinhaDoHistorico, commit_atual, gravar_execucao, versoes_dos_prompts
 from mentor.application.portas import Documento, ErroDoProvedor, ProvedorDeIA, RequisicaoIA, RespostaIA
 from mentor.application.provedor_protegido import DadoPessoalDetectado
 from mentor.application.resposta_json import ErroDeFormatoDaResposta
@@ -35,7 +36,7 @@ from mentor.domain.entidades import Desafio, MapaDeTopicos, PerfilAcademico
 
 OK, ATENCAO, FALHA, INFO = "OK", "ATENÇÃO", "FALHA", "INFO"
 PAUSA_PADRAO_EM_SEGUNDOS = 4.0
-SAIDA_PADRAO = "data/calibracao.md"
+PASTA_PADRAO = "data/calibracao"
 
 
 @dataclass
@@ -257,6 +258,7 @@ def executar(
     pausa_s: float = PAUSA_PADRAO_EM_SEGUNDOS,
     dormir=time.sleep,
     modelos_que_responderam: set[str] | None = None,
+    metricas: dict | None = None,
 ) -> list[Resultado]:
     registrador = RegistradorDeChamadas(criar_provedor(configuracao), pausa_s, dormir)
     casos = montar_casos_de_uso(configuracao, provedor_base=registrador)
@@ -273,6 +275,8 @@ def executar(
     resultados += _dados_pessoais(casos, registrador)
     if modelos_que_responderam is not None:
         modelos_que_responderam.update(x["modelo"] for x in registrador.chamadas if x["modelo"])
+    if metricas is not None:
+        metricas["chamadas"] = len(registrador.chamadas)
     return resultados
 
 
@@ -285,6 +289,7 @@ def relatorio_em_markdown(
     configuracao: Configuracao,
     agora: datetime | None = None,
     modelos_que_responderam: Sequence[str] = (),
+    detalhes: Sequence[tuple[str, str]] = (),
 ) -> str:
     agora = agora or datetime.now()
     configurados = ", ".join(configuracao.gemini_modelos) or "demonstração offline"
@@ -297,6 +302,7 @@ def relatorio_em_markdown(
         f"- Modo: {configuracao.modo}",
         f"- Modelos configurados: {configurados}",
         f"- Modelos que responderam: {responderam}",
+        *[f"- {nome}: {valor}" for nome, valor in detalhes],
         f"- Resumo: {contagem[OK]} OK, {contagem[ATENCAO]} atenção, {contagem[FALHA]} falha, {contagem[INFO]} informativo",
         "",
         "ATENÇÃO = revisar o prompt ou o texto. FALHA = corrigir antes da demo.",
@@ -315,7 +321,7 @@ def relatorio_em_markdown(
 def main(argv: list[str] | None = None) -> int:
     analisador = argparse.ArgumentParser(description="Calibra os prompts do Mentor com material fictício.")
     analisador.add_argument("--pausa", type=float, default=PAUSA_PADRAO_EM_SEGUNDOS, help="segundos entre chamadas")
-    analisador.add_argument("--saida", default=SAIDA_PADRAO, help="onde gravar o relatório")
+    analisador.add_argument("--pasta", default=PASTA_PADRAO, help="onde guardar os relatórios e o histórico")
     argumentos = analisador.parse_args(argv)
     try:
         configuracao = configuracao_do_ambiente()
@@ -325,16 +331,45 @@ def main(argv: list[str] | None = None) -> int:
     if configuracao.modo == MODO_OFFLINE:
         print("Modo offline: isto só valida o roteiro. Para calibrar de verdade, use MENTOR_MODO=gemini.\n")
 
+    inicio = time.monotonic()
+    quando = datetime.now()
     modelos: set[str] = set()
-    resultados = executar(configuracao, argumentos.pausa, modelos_que_responderam=modelos)
-    destino = Path(argumentos.saida)
-    destino.parent.mkdir(parents=True, exist_ok=True)
-    destino.write_text(relatorio_em_markdown(resultados, configuracao, modelos_que_responderam=sorted(modelos)), encoding="utf-8")
+    metricas: dict = {}
+    resultados = executar(configuracao, argumentos.pausa, modelos_que_responderam=modelos, metricas=metricas)
+    duracao_s = time.monotonic() - inicio
+
+    prompts = versoes_dos_prompts()
+    commit = commit_atual()
+    contagem = {s: sum(r.status == s for r in resultados) for s in (OK, ATENCAO, FALHA)}
+    detalhes = [
+        ("Prompts", ", ".join(prompts.values())),
+        ("Commit", commit),
+        ("Chamadas ao modelo", str(metricas.get("chamadas", 0))),
+        ("Duração", f"{duracao_s:.0f} s"),
+    ]
+    relatorio = relatorio_em_markdown(
+        resultados, configuracao, quando, modelos_que_responderam=sorted(modelos), detalhes=detalhes
+    )
+    linha = LinhaDoHistorico(
+        quando=quando,
+        modo=configuracao.modo,
+        modelos_configurados=configuracao.gemini_modelos,
+        modelos_que_responderam=tuple(sorted(modelos)),
+        prompts=prompts,
+        commit=commit,
+        ok=contagem[OK],
+        atencao=contagem[ATENCAO],
+        falha=contagem[FALHA],
+        chamadas=metricas.get("chamadas", 0),
+        duracao_s=duracao_s,
+    )
+    destino = gravar_execucao(argumentos.pasta, relatorio, linha)
 
     for r in resultados:
         print(f"[{r.status:<7}] {r.cenario}: {r.detalhe}")
-    print(f"\nRelatório completo em {destino}")
-    return 1 if any(r.status == FALHA for r in resultados) else 0
+    print(f"\nRelatório desta rodada: {destino}")
+    print(f"Histórico de todas as rodadas: {Path(argumentos.pasta) / 'historico.md'}")
+    return 1 if contagem[FALHA] else 0
 
 
 if __name__ == "__main__":
