@@ -25,7 +25,7 @@ from mentor.domain.niveis import nivel_do_desafio
 from mentor.domain.rubrica import Criterio, montar_rubrica
 
 ETAPA = "avaliador"
-PROMPT_VERSAO = "readme-v2"
+PROMPT_VERSAO = "readme-v3"
 TAMANHO_MAXIMO_DO_README = 20_000
 TAMANHO_MAXIMO_DA_SUGESTAO = 400
 SITUACOES = ("presente", "fraco", "ausente")
@@ -44,12 +44,23 @@ PROMPT_SISTEMA = (
     "- Marcadores entre colchetes, como [LINK_PERFIL], [EMAIL], [CPF], [TELEFONE] e [NOME], "
     "substituem dados removidos por privacidade antes de o texto chegar a você. Trate cada marcador "
     "como se o dado real estivesse ali (um [LINK_PERFIL] é um link válido) e nunca peça ao estudante "
-    "para substituí-lo, explicá-lo ou revelá-lo.\n"
+    "para substituí-lo, explicá-lo ou revelá-lo. Nunca escreva os marcadores na sua resposta: "
+    "diga 'o link do perfil', 'o e-mail' e assim por diante.\n"
     "Responda somente com JSON neste formato: "
     '{"criterios": [{"id": "...", "situacao": "presente", "sugestao": ""}]}'
 )
 
 _MARCAS_DO_README = re.compile(r"</?readme\s*>", re.IGNORECASE)
+
+# Rede de segurança: se o modelo escrever um marcador mesmo assim, o estudante lê um texto legível.
+_MARCADORES_NA_SUGESTAO = re.compile(r"\[(LINK_PERFIL|EMAIL|CPF|TELEFONE|NOME)\]", re.IGNORECASE)
+_TEXTO_DOS_MARCADORES = {
+    "LINK_PERFIL": "link de perfil",
+    "EMAIL": "e-mail",
+    "CPF": "documento",
+    "TELEFONE": "telefone",
+    "NOME": "nome",
+}
 
 
 class AvaliarReadme:
@@ -145,7 +156,7 @@ class AvaliarReadme:
             return id_, situacao, ""
         if not isinstance(sugestao, str) or not sugestao.strip():
             raise ErroDeFormatoDaResposta("Critério fraco ou ausente precisa de uma sugestão.")
-        sugestao = sugestao.strip()
+        sugestao = _MARCADORES_NA_SUGESTAO.sub(lambda m: _TEXTO_DOS_MARCADORES[m.group(1).upper()], sugestao.strip())
         if len(sugestao) > TAMANHO_MAXIMO_DA_SUGESTAO or "```" in sugestao:
             raise ErroDeFormatoDaResposta("A sugestão é longa demais ou traz código pronto.")
         return id_, situacao, sugestao

@@ -8,8 +8,9 @@ Baixe o repositório e abra o arquivo `index.html` no navegador. Para ver o
 resultado publicado, acesse o link acima.
 
 ## Exemplo de uso
-Veja a captura de tela em `docs/captura.png`: o menu vira uma lista vertical
-em telas pequenas.
+![Captura de tela da página em celular](docs/captura.png)
+
+Na captura, o menu vira uma lista vertical em telas pequenas.
 
 ## Estrutura do projeto
 - `index.html`: a página

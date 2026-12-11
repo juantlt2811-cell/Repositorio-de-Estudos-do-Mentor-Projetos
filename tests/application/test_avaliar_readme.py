@@ -106,7 +106,7 @@ def test_o_prompt_lista_os_criterios_do_desafio_o_nivel_e_o_readme():
     caso.executar(perfil(), desafio(), README)
 
     (requisicao,) = provedor.requisicoes
-    assert (requisicao.etapa, requisicao.prompt_versao) == ("avaliador", "readme-v2")
+    assert (requisicao.etapa, requisicao.prompt_versao) == ("avaliador", "readme-v3")
     usuario = requisicao.prompt_usuario
     assert "Desafio: Minha primeira página\n" in usuario
     assert "Nível: guiado\n" in usuario
@@ -174,7 +174,7 @@ def test_registra_o_log_com_a_referencia_do_aluno():
 
     (evento,) = logs.eventos
     assert (evento.aluno_ref, evento.etapa, evento.run_id) == ("aluno_0042", "avaliador", "run-5")
-    assert evento.prompt_versao == "readme-v2" and evento.criado_em == T0 and evento.flags == ()
+    assert evento.prompt_versao == "readme-v3" and evento.criado_em == T0 and evento.flags == ()
     assert logs.conteudos[0].resposta == resposta()
 
 
@@ -302,3 +302,33 @@ def test_o_prompt_explica_os_marcadores_de_dados_removidos_e_proibe_pedir_para_s
     for marcador in ("[LINK_PERFIL]", "[EMAIL]", "[CPF]", "[TELEFONE]"):
         assert marcador in sistema
     assert "privacidade" in sistema and "nunca peça" in sistema.lower()
+
+
+def test_o_prompt_proibe_escrever_os_marcadores_na_resposta():
+    # Achado da calibração: o modelo escreveu "[LINK_PERFIL]" dentro da sugestão que o estudante lê.
+    caso, provedor, _ = montar()
+
+    caso.executar(perfil(), desafio(), README)
+
+    sistema = provedor.requisicoes[0].prompt_sistema.lower()
+    assert "nunca escreva" in sistema and "marcadores" in sistema
+
+
+@pytest.mark.parametrize(
+    "escrito, esperado",
+    [
+        ("Adicione seus créditos e seu [LINK_PERFIL].", "Adicione seus créditos e seu link de perfil."),
+        ("Mostre o contato [EMAIL] no final.", "Mostre o contato e-mail no final."),
+        ("Inclua [TELEFONE] e [CPF] se quiser.", "Inclua telefone e documento se quiser."),
+        ("Assine como [NOME].", "Assine como nome."),
+        ("Use [link_perfil] aqui.", "Use link de perfil aqui."),
+        ("Sem marcador algum.", "Sem marcador algum."),
+    ],
+)
+def test_marcadores_que_escapam_para_a_sugestao_viram_texto_legivel(escrito, esperado):
+    texto = resposta({"exemplo_de_uso": ("fraco", escrito)})
+    caso, _, _ = montar(texto)
+
+    feedback = caso.executar(perfil(), desafio(), README)
+
+    assert feedback.sugestoes == (f"Mostra um exemplo de uso (texto, imagem ou captura de tela): {esperado}",)

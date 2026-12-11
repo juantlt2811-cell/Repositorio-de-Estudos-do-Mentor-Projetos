@@ -126,10 +126,10 @@ def _mapa(casos: CasosDeUso, registrador):
             ),
             Resultado(
                 "nome-do-professor",
-                INFO,
-                "O NOME do professor chegou ao provedor (o regex não pega nomes fora da lista)."
+                INFO if c.NOME_DO_PROFESSOR_FICTICIO in enviado else OK,
+                "O NOME do professor chegou ao provedor (o regex só reconhece nomes após Prof./Dr. e os da lista)."
                 if c.NOME_DO_PROFESSOR_FICTICIO in enviado
-                else "O nome do professor não chegou ao provedor.",
+                else "O nome do professor foi removido antes do envio.",
             ),
         ]
         principal = Resultado("mapa-de-topicos", ATENCAO if problemas else OK, "; ".join(problemas) or "Mapa coerente.", "\n".join(f"- {t}" for t in topicos))

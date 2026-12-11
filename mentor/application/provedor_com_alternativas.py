@@ -7,6 +7,10 @@ Fica ABAIXO da proteção de dados: cada modelo da lista só recebe texto já
 sanitizado. Use apenas modelos do mesmo provedor: outro fornecedor teria outros
 termos de uso dos dados.
 
+Quando todos falham, a mensagem final diz o que cada modelo tentado respondeu. Isso é
+seguro porque ErroDoProvedor carrega só texto fixo (tipo e código do erro), nunca o
+prompt nem a resposta; as causas originais continuam cortadas (`from None`).
+
 Um modelo que falhou fica de castigo por um tempo, para não gastar tempo e cota
 tentando de novo a cada chamada. Passada a espera, o preferido volta a ser tentado.
 """
@@ -20,6 +24,7 @@ from collections.abc import Callable, Sequence
 from mentor.application.portas import ErroDoProvedor, ProvedorDeIA, RequisicaoIA, RespostaIA
 
 SEGUNDOS_DE_ESPERA_PADRAO = 60.0
+TAMANHO_MAXIMO_DA_MENSAGEM_POR_MODELO = 150
 
 
 class ProvedorComAlternativas:
@@ -40,16 +45,18 @@ class ProvedorComAlternativas:
         self._trava = threading.Lock()
 
     def gerar(self, requisicao: RequisicaoIA) -> RespostaIA:
+        falhas: list[str] = []
         for indice in self._ordem_de_tentativa():
             try:
                 resposta = self._provedores[indice].gerar(requisicao)
-            except ErroDoProvedor:
+            except ErroDoProvedor as erro:
                 self._castigar(indice)
+                falhas.append(f"Modelo {indice + 1}: {str(erro)[:TAMANHO_MAXIMO_DA_MENSAGEM_POR_MODELO]}")
                 continue
             self._liberar(indice)
             return resposta
-        # Mensagem fixa: os erros de cada modelo não são repetidos.
-        raise ErroDoProvedor(f"Nenhum dos {len(self._provedores)} modelos configurados respondeu.") from None
+        resumo = f"Nenhum dos {len(self._provedores)} modelos configurados respondeu."
+        raise ErroDoProvedor(" ".join([resumo, *falhas])) from None
 
     def _ordem_de_tentativa(self) -> list[int]:
         with self._trava:

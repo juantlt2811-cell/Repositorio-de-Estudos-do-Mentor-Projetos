@@ -78,3 +78,49 @@ def test_detectar_nao_encontra_nada_depois_de_sanitizar():
     san = SanitizadorRegex(nomes_conhecidos=["Zeferina Canário"])
     assert san.detectar(TEXTO_COM_TUDO) != []
     assert san.detectar(san.sanitizar(TEXTO_COM_TUDO)) == []
+
+
+@pytest.mark.parametrize(
+    "texto, removido",
+    [
+        ("Professor: Prof. Anselmo Quaresma - contato", "Anselmo Quaresma"),
+        ("Aula com a Profa. Maria da Silva Souza hoje", "Maria da Silva Souza"),
+        ("Orientação do Dr. Paulo Mendes.", "Paulo Mendes"),
+        ("A Dra Helena Costa corrigiu", "Helena Costa"),
+        ("Com o Professor Carlos de Almeida na sala", "Carlos de Almeida"),
+        ("Doutora Ana Lima respondeu", "Ana Lima"),
+    ],
+)
+def test_nome_depois_de_titulo_academico_e_substituido(texto, removido):
+    limpo = SanitizadorRegex().sanitizar(texto)
+
+    assert removido not in limpo and "[NOME]" in limpo
+    assert SanitizadorRegex().detectar(limpo) == []
+
+
+def test_o_nome_do_professor_e_detectado_antes_da_limpeza_sem_expor_o_trecho():
+    achados = SanitizadorRegex().detectar("Prof. Anselmo Quaresma")
+
+    assert [a.tipo for a in achados] == ["NOME"]
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "O professor de Banco de Dados explicou",
+        "Prof. de Web é legal",
+        "Dr. e a equipe",
+        "Meu professor ensina bem",
+        "Doutorado em Computação",
+        "Profissional de TI",
+    ],
+)
+def test_titulo_sem_nome_proprio_depois_nao_remove_nada(texto):
+    assert SanitizadorRegex().sanitizar(texto) == texto
+
+
+def test_titulo_com_nome_nao_engole_o_resto_da_frase_alem_do_limite():
+    limpo = SanitizadorRegex().sanitizar("Prof. Ana Maria Souza Lima Santos Pereira entregou a nota")
+
+    # Nome com título: até 4 palavras. O que passar disso fica no texto (o limite evita apagar frases inteiras).
+    assert limpo == "[NOME] Santos Pereira entregou a nota"
