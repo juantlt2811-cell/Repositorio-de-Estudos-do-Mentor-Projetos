@@ -83,14 +83,13 @@ def test_cada_modelo_recebe_a_mesma_requisicao_intacta():
     assert a.chamadas == [pedido] and b.chamadas == [pedido]
 
 
-def test_quando_todos_falham_a_mensagem_e_fixa_e_nao_repete_os_erros_originais():
-    segredo = ErroDoProvedor("segredo-do-primeiro")
-    provedor, _ = montar(ModeloFalso("a", segredo), ModeloFalso("b", ErroDoProvedor("segredo-do-segundo")))
+def test_quando_todos_falham_o_erro_nao_encadeia_as_causas_originais():
+    # As mensagens de ErroDoProvedor são seguras por contrato (tipo e código); as causas originais não passam.
+    provedor, _ = montar(ModeloFalso("a", ErroDoProvedor("erro-do-primeiro")), ModeloFalso("b", ErroDoProvedor("erro-do-segundo")))
 
     with pytest.raises(ErroDoProvedor) as erro:
         provedor.gerar(requisicao())
 
-    assert "segredo" not in str(erro.value)
     assert "2" in str(erro.value)  # diz quantos modelos foram tentados
     assert erro.value.__cause__ is None and erro.value.__suppress_context__
 
@@ -198,3 +197,47 @@ def test_varias_threads_ao_mesmo_tempo_nao_quebram_o_controle_de_castigo():
         t.join()
 
     assert erros == [] and len(b.chamadas) == 80
+
+
+def test_a_falha_geral_diz_o_que_cada_modelo_respondeu_sem_texto_do_usuario():
+    a = ModeloFalso("a", ErroDoProvedor("Falha ao chamar o provedor de IA (ServerError, código 503)."))
+    b = ModeloFalso("b", ErroDoProvedor("Falha ao chamar o provedor de IA (ServerError, código 504)."))
+    provedor, _ = montar(a, b)
+
+    with pytest.raises(ErroDoProvedor) as erro:
+        provedor.gerar(requisicao())
+
+    mensagem = str(erro.value)
+    assert mensagem.startswith("Nenhum dos 2 modelos configurados respondeu.")
+    assert "Modelo 1: Falha ao chamar o provedor de IA (ServerError, código 503)." in mensagem
+    assert "Modelo 2: Falha ao chamar o provedor de IA (ServerError, código 504)." in mensagem
+    assert mensagem.index("Modelo 1") < mensagem.index("Modelo 2")
+
+
+def test_a_falha_geral_so_lista_os_modelos_que_foram_tentados():
+    a = ModeloFalso("a", ErroDoProvedor("erro-a"))
+    b = ModeloFalso("b", ErroDoProvedor("erro-b"))
+    provedor, relogio = montar(a, b)
+    with pytest.raises(ErroDoProvedor):
+        provedor.gerar(requisicao())
+    b.falha = None  # só o segundo volta, mas o primeiro ainda está de castigo e o segundo responde
+
+    assert provedor.gerar(requisicao()).modelo == "b"
+
+    a.falha = ErroDoProvedor("erro-a2")
+    b.falha = ErroDoProvedor("erro-b2")
+    relogio.agora += 1000  # castigos vencidos: os dois são tentados de novo
+    with pytest.raises(ErroDoProvedor) as erro:
+        provedor.gerar(requisicao())
+    assert "erro-a2" in str(erro.value) and "erro-b2" in str(erro.value)
+    assert "erro-a." not in str(erro.value)
+
+
+def test_mensagens_muito_longas_de_modelos_sao_cortadas():
+    a = ModeloFalso("a", ErroDoProvedor("x" * 5000))
+    provedor, _ = montar(a, ModeloFalso("b", ErroDoProvedor("y")))
+
+    with pytest.raises(ErroDoProvedor) as erro:
+        provedor.gerar(requisicao())
+
+    assert len(str(erro.value)) < 600
