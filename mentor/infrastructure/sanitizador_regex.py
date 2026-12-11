@@ -1,6 +1,7 @@
 """Sanitizador baseado em expressões regulares e em nomes conhecidos.
 
-Limite honesto: regex não acha todo nome em texto livre. Por isso os nomes
+Limite honesto: regex não acha todo nome em texto livre. Só reconhecemos nomes depois de
+títulos como Prof., Profa., Dr. e Dra.; os demais dependem da lista. Por isso os nomes
 que o sistema já conhece (vindos do cadastro) entram como lista, e o
 ProvedorProtegido bloqueia o envio se algo ainda for detectado depois da limpeza.
 """
@@ -20,6 +21,13 @@ _LINK_PERFIL = re.compile(
     r"(?:www\.)?(?:linkedin\.com/in|github\.com)/[\w\-./%]+"
     r"|[\w-]+\.github\.io(?:/[\w\-./%]*)?"
     r")"
+)
+_PALAVRA_DE_NOME = r"[A-ZÀ-Ý][a-zà-ÿ]+"
+# Título acadêmico + nome próprio (até 4 palavras, aceitando "da", "de", "dos"...).
+# Diferencia maiúsculas de minúsculas de propósito: "o professor de Redes" não é nome.
+_NOME_COM_TITULO = re.compile(
+    r"(?<!\w)(?:Professora|Professor|Profa|Prof|Doutora|Doutor|Dra|Dr)\.?\s+"
+    rf"{_PALAVRA_DE_NOME}(?:\s+(?:(?:da|de|do|das|dos|e)\s+)?{_PALAVRA_DE_NOME}){{0,3}}(?!\w)"
 )
 _CPF = re.compile(r"(?<!\d)\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)")
 _TELEFONE = re.compile(r"(?<!\d)(?:\+55\s?)?(?:\(\d{2}\)|\d{2})\s?9?\d{4}[-\s]?\d{4}(?!\d)")
@@ -50,6 +58,7 @@ class SanitizadorRegex:
             ("LINK_PERFIL", _LINK_PERFIL, "[LINK_PERFIL]"),
             ("CPF", _CPF, "[CPF]"),
             ("TELEFONE", _TELEFONE, "[TELEFONE]"),
+            ("NOME", _NOME_COM_TITULO, "[NOME]"),
         ]
         nomes = _padrao_de_nomes(nomes_conhecidos)
         if nomes is not None:
