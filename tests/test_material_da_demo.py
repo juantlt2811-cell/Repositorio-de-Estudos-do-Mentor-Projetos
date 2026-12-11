@@ -66,3 +66,8 @@ def test_o_roteiro_da_demo_nao_traz_chave_nem_segredo():
 
     assert "AIza" not in roteiro  # prefixo das chaves do Google
     assert '$env:GEMINI_API_KEY = "..."' in roteiro
+
+
+def test_o_readme_bom_mostra_a_imagem_com_a_sintaxe_de_imagem_do_markdown():
+    # Achado da calibração: citar só o caminho da imagem faz o avaliador (com razão) pedir melhoria.
+    assert "![" in ler("readme_bom.md") and "](docs/captura.png)" in ler("readme_bom.md")

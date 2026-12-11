@@ -127,7 +127,7 @@ def test_barras_verticais_no_texto_nao_quebram_a_tabela(tmp_path):
 
 
 def test_as_versoes_dos_prompts_vem_do_proprio_codigo():
-    assert versoes_dos_prompts() == {"mapa": "mapa-v1", "desafio": "desafio-v1", "readme": "readme-v2"}
+    assert versoes_dos_prompts() == {"mapa": "mapa-v1", "desafio": "desafio-v1", "readme": "readme-v3"}
 
 
 def git_falso(saida_do_hash="abc1234\n", saida_do_status=""):

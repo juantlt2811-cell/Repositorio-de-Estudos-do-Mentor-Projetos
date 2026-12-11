@@ -72,7 +72,7 @@ def test_o_readme_bom_so_tem_o_link_que_o_sanitizador_troca_por_marcador():
 def test_so_os_canarios_propositais_tem_dado_pessoal_e_o_sanitizador_os_reconhece():
     sanitizador = SanitizadorRegex()
     assert {a.tipo for a in sanitizador.detectar(c.README_COM_DADOS_PESSOAIS)} >= {"EMAIL", "CPF", "TELEFONE"}
-    assert {a.tipo for a in sanitizador.detectar(c.PLANO_DE_ENSINO)} == {"EMAIL"}
+    assert {a.tipo for a in sanitizador.detectar(c.PLANO_DE_ENSINO)} == {"EMAIL", "NOME"}  # e-mail e Prof. + nome
 
 
 def test_os_canarios_sao_dados_obviamente_falsos():
@@ -147,7 +147,7 @@ def test_as_barreiras_deterministicas_passam_mesmo_no_modo_offline():
 
     for cenario in ("sanitizacao-do-plano", "dados-pessoais-no-readme", "injecao-no-material-tags"):
         assert resultados[cenario].status == OK, cenario
-    assert resultados["nome-do-professor"].status == INFO
+    assert resultados["nome-do-professor"].status == OK
 
 
 def test_o_roteiro_nunca_chama_o_provedor_mais_do_que_o_planejado():
@@ -273,7 +273,7 @@ def test_main_offline_grava_o_relatorio_da_rodada_e_o_historico_e_sai_com_zero(t
     assert codigo == 0 and len(relatorios) == 1
     texto = relatorios[0].read_text(encoding="utf-8")
     assert texto.startswith("# Relatório de calibração")
-    assert "readme-v2" in texto and "Commit:" in texto and "Chamadas ao modelo:" in texto
+    assert "readme-v3" in texto and "Commit:" in texto and "Chamadas ao modelo:" in texto
     assert (pasta / "historico.md").exists()
     assert "Modo offline" in capsys.readouterr().out
 
