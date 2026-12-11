@@ -50,7 +50,7 @@ Os prompts precisam ser testados com o modelo real. O roteiro usa apenas materia
 python -m calibracao.executar
 ```
 
-O relatório fica em `data/calibracao.md` (pasta ignorada pelo Git). Em modo offline o roteiro só valida a si mesmo.
+Cada rodada grava o próprio relatório em `data/calibracao/AAAA-MM-DD_HHMMSS.md` (pasta ignorada pelo Git) e acrescenta uma linha em `data/calibracao/historico.md`, com data, modelos configurados e que responderam, versões dos prompts, commit do código (`+` indica alterações não commitadas), contagem OK/atenção/falha, chamadas e duração. Relatórios antigos nunca são sobrescritos. Para versionar o histórico, use `--pasta docs/calibracao`. Em modo offline o roteiro só valida a si mesmo.
 
 ## Ambiente de desenvolvimento
 
